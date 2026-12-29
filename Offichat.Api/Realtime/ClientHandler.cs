@@ -11,6 +11,7 @@ public sealed class ClientHandler(
     OfficeOptions options,
     IServiceScopeFactory scopes,
     TimeProvider time,
+    TrafficCounter traffic,
     IHostApplicationLifetime lifetime,
     ILogger<ClientHandler> logger)
 {
@@ -25,7 +26,7 @@ public sealed class ClientHandler(
         }
 
         using var socket = await context.WebSockets.AcceptWebSocketAsync();
-        using var connection = new ClientConnection(socket);
+        using var connection = new ClientConnection(socket, traffic);
         await using var stopping = lifetime.ApplicationStopping.Register(
             () => connection.Close((int)WebSocketCloseStatus.EndpointUnavailable));
         var writing = connection.WriteLoopAsync();
@@ -109,6 +110,11 @@ public sealed class ClientHandler(
         {
             case MoveMessage move:
                 world.Move(playerId, connection, move);
+                break;
+
+            // Doesn't go through the office: a client that only measures its connection is still idle.
+            case PingMessage ping:
+                connection.Send(ProtocolJson.Serialize(new PongMessage(ping.Id, connection.Queued, traffic.Read())));
                 break;
 
             case SendChatMessage or SendEmoteMessage or SetPresenceMessage or UpdateProfileMessage

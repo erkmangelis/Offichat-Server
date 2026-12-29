@@ -235,6 +235,25 @@ public class ServerTests(ServerFixture server) : IClassFixture<ServerFixture>
     }
 
     [Fact]
+    public async Task A_ping_is_answered_with_what_the_server_has_counted()
+    {
+        using var client = await server.JoinAsync(await server.RegisterAsync());
+        await client.NextAsync<WelcomeMessage>();
+        await client.SendAsync(new PingMessage(1));
+        var first = await client.NextAsync<PongMessage>();
+        await client.SendAsync(new PingMessage(2));
+        var second = await client.NextAsync<PongMessage>();
+
+        Assert.Equal((1, 2), (first.Id, second.Id));
+        // The hello and the ping came in, the welcome went out.
+        Assert.True(first.Server.MessagesIn >= 2 && first.Server.MessagesOut >= 1);
+        Assert.True(second.Server.MessagesIn > first.Server.MessagesIn);
+        Assert.True(second.Server.MessagesOut > first.Server.MessagesOut);
+        Assert.True(second.Server.BytesIn > first.Server.BytesIn);
+        Assert.True(second.Server.BytesOut > first.Server.BytesOut);
+    }
+
+    [Fact]
     public async Task A_huge_message_closes_the_connection()
     {
         using var client = await server.JoinAsync(await server.RegisterAsync());

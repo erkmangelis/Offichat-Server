@@ -15,6 +15,7 @@ namespace Offichat.Application.Protocol;
 [JsonDerivedType(typeof(PlayerUpdatedMessage), "player")]
 [JsonDerivedType(typeof(EmoteMessage), "emote")]
 [JsonDerivedType(typeof(ErrorMessage), "error")]
+[JsonDerivedType(typeof(PongMessage), "pong")]
 public abstract record ServerMessage;
 
 public sealed record PlayerState(
@@ -67,6 +68,14 @@ public sealed record EmoteMessage(int Id, EmoteKind Emote) : ServerMessage;
 
 /// <summary>A code that the client translates. The connection stays open unless the socket closes.</summary>
 public sealed record ErrorMessage(string Code) : ServerMessage;
+
+/// <summary>
+/// Answers a ping. <see cref="Queued"/> is how many messages were waiting to be sent to this client.
+/// </summary>
+public sealed record PongMessage(int Id, int Queued, ServerTraffic Server) : ServerMessage;
+
+/// <summary>Totals over all clients since the server started. Uptime is in seconds.</summary>
+public sealed record ServerTraffic(long Uptime, long MessagesIn, long MessagesOut, long BytesIn, long BytesOut);
 
 public static class ErrorCodes
 {
