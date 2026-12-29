@@ -3,3 +3,7 @@
 .git
 .github
 .vs
+web
+backups
+.env
+Offichat.Api/wwwroot

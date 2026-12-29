@@ -33,6 +33,15 @@ builder.Services.AddProblemDetails();
 builder.Services.AddAuthRateLimiter(builder.Configuration);
 builder.Services.AddHealthChecks().AddDbContextCheck<OffichatDbContext>();
 
+
+// The browser build is over 40 MB, most of it one file that compresses well. Only the files of the page
+// are listed: compressing answers that hold a sign-in token could help someone guess it.
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.MimeTypes = ["application/wasm", "text/javascript", "text/html"];
+});
+
 var allowedOrigins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? [];
 builder.Services.AddCors(cors => cors.AddDefaultPolicy(policy =>
     policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod()));
@@ -52,13 +61,19 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseCors();
 
-// The browser build of the client is served from wwwroot when it has been copied there.
+// The browser build of the client is served from wwwroot when it is there.
 if (Directory.Exists(app.Environment.WebRootPath))
 {
     var contentTypes = new FileExtensionContentTypeProvider();
     contentTypes.Mappings[".pck"] = "application/octet-stream";
+    app.UseResponseCompression();
     app.UseDefaultFiles();
-    app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = contentTypes });
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        ContentTypeProvider = contentTypes,
+        // Browsers keep the files but ask whether they changed, so an update reaches everyone at once.
+        OnPrepareResponse = context => context.Context.Response.Headers.CacheControl = "no-cache",
+    });
 }
 
 app.UseRateLimiter();

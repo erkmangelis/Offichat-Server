@@ -1,6 +1,7 @@
 services:
   db:
     image: postgres:17
+    restart: unless-stopped
     environment:
       POSTGRES_DB: Offichat
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in a .env file}
@@ -14,13 +15,47 @@ services:
   server:
     build: .
     restart: unless-stopped
+    # Only this machine can reach the port; the tunnel brings everyone else in over HTTPS.
     ports:
-      - "9000:9000"
+      - "127.0.0.1:9000:9000"
     environment:
       ConnectionStrings__DefaultConnection: "Host=db;Database=Offichat;Username=postgres;Password=${POSTGRES_PASSWORD}"
+      # The tunnel passes on each visitor's address, which the sign-in limit counts by.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    volumes:
+      # The browser build of the client. An empty folder is fine; the server then has no web page.
+      - ./web:/app/wwwroot:ro
     depends_on:
       db:
         condition: service_healthy
+
+  backup:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: Offichat
+      KEEP_DAYS: "14"
+    volumes:
+      - ./deploy/backup.sh:/backup.sh:ro
+      - ./backups:/backups
+    entrypoint: ["bash", "/backup.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Starts only with "docker compose --profile public up".
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: [public]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      - server
 
 volumes:
   db:

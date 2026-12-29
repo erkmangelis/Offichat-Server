@@ -17,6 +17,7 @@ Docker ile:
 
 ```bash
 echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env
+mkdir -p web backups
 docker compose up --build
 ```
 
@@ -51,11 +52,12 @@ istemcilere gönderir; bu yüzden düzeni değiştirmek için istemciyi güncell
 
 ## Yayına alma
 
-- **TLS:** Şifreler ve sohbet şifresiz gitmemeli. Sunucuyu Caddy veya nginx gibi, TLS'i üstlenen ve
-  WebSocket'i ileten bir ters vekilin arkasına koy ve `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` ayarla.
-  Bu ayar olmadan giriş denemesi sınırı herkesi tek adres sanar.
-- **Tarayıcı istemcisi:** İstemcinin web çıktısını derlemeden önce `Offichat.Api/wwwroot` içine kopyalarsan
-  sunucu onu `/` adresinde yayınlar.
+- **Raspberry Pi veya kendi sunucun:** [docs/raspberry-pi.md](docs/raspberry-pi.md) HTTPS, alan adı,
+  yedekler ve güncellemeyi adım adım anlatır.
+- **TLS:** Şifreler ve sohbet şifresiz gitmemeli. `compose.yaml` bunu Cloudflare Tunnel ile yapar. Başka bir
+  ters vekil kullanırsan WebSocket'i iletmeli ve ziyaretçinin adresini `X-Forwarded-For` ile göndermeli;
+  giriş denemesi sınırı bu adrese göre sayar.
+- **Tarayıcı istemcisi:** Compose, `web/` klasöründeki web çıktısını `/` adresinde yayınlar.
 - **Ayarlar:** `appsettings.json` içindeki her değer ortam değişkeniyle değiştirilebilir, örneğin
   `ConnectionStrings__DefaultConnection` veya `Office__AwayAfter`.
 - **Tek kopya:** Kimin nerede olduğu bellekte tutulur, bu yüzden aynı anda yalnızca bir sunucu çalıştır.

@@ -367,3 +367,7 @@ Offichat.Api/wwwroot/
 
 # Local secrets
 .env
+
+# What a hosted copy keeps next to compose.yaml
+/web/
+/backups/
