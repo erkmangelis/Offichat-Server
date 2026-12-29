@@ -1,57 +1,64 @@
 # Offichat Server
 
-Bu proje, başlangıç olarak **Offichat** adlı oyunum için geliştirmekte olduğum; fakat TCP ve UDP üzerinden çok oyunculu oyun veya chat uygulamaları için de kullanılabilecek temel bir **asenkron ve session tabanlı sunucu altyapısıdır**.
+Offichat, nerede durduğunun seni kimin duyduğunu belirlediği sanal bir ofistir. Bu depo sunucusudur;
+istemci [Offichat-Client](https://github.com/erkmangelis/Offichat-Client) deposundadır.
 
----
+.NET 10, ASP.NET Core, EF Core ve PostgreSQL kullanır.
 
-## Özellikler
+## Çalıştırma
 
-- **TCP ve UDP desteği**  
-  - TCP üzerinden login ve önemli paketler.  
-  - UDP üzerinden hızlı paketler (ör. hareket, pozisyon güncelleme).  
+PostgreSQL ile yerelde (varsayılan bağlantı `Offichat.Api/appsettings.Development.json` içinde):
 
-- **Session Yönetimi**  
-  - PlayerSession ile kullanıcı ve bağlantı bilgilerini yönetme.  
-  - AFK ve timeout kontrolleri otomatik.  
+```bash
+dotnet run --project Offichat.Api
+```
 
-- **Handler Sistemi**  
-  - IPacketHandler tabanlı handler’lar reflection ile otomatik register ediliyor.  
-  - Yeni paket türleri ve handler’lar kolayca eklenebilir.  
+Docker ile:
 
----
+```bash
+echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env
+mkdir -p web backups
+docker compose up --build
+```
 
-## Geliştirilecek Özellikler / İyileştirmeler
+Sunucu `http://localhost:9000` adresinde açılır ve veritabanı tablolarını kendisi oluşturup günceller.
 
-1. **Logging ve Exception Yönetimi**  
-   - TCP ve UDP paketleri için daha kapsamlı logging.  
-   - Hataların detaylı kaydını tutmak ve gerekirse yeniden deneme mekanizması eklemek.
+## Testler
 
-2. **Packet Türleri ve Versioning**  
-   - Yeni paket türleri eklerken uyumluluğu korumak.  
-   - Paket sürümlerini yönetmek için bir versiyon numarası veya schema tanımlamak.
+```bash
+dotnet test
+```
 
-3. **Unit Testler**  
-   - SessionManager, PacketRouter ve handler'lar için testler yazmak.  
-   - Mock TCP/UDP client kullanarak paket iletimini test etmek.
+Testler gerçek bir PostgreSQL sunucusunda geçici bir veritabanı oluşturur ve sonunda siler. Yereldeki
+`postgres` / `12345` dışında bir sunucu için `OFFICHAT_TEST_DB` ortam değişkenine bağlantı bilgisini yaz.
 
-4. **Handler Yönetimi**  
-   - Handler'ların otomatik yüklenmesi için reflection veya dependency injection kullanmak.  
-   - Yeni handler eklemeyi kolaylaştırmak.
+## Yapı
 
-5. **Performans Optimizasyonu**  
-   - UDP ve TCP paketlerinin asenkron işlenmesini optimize etmek.  
-   - Gereksiz kopyalamaları ve bloklamaları önlemek.  
-   - Session cleanup için foreach yerine daha optimize yöntemler kullanmak.
+| Proje | Görevi |
+| --- | --- |
+| `Offichat.Domain` | Veritabanı varlıkları |
+| `Offichat.Application` | Ofisin kuralları (`OfficeWorld`), harita ve mesaj tipleri |
+| `Offichat.Infrastructure` | EF Core, hesaplar, sohbet geçmişi |
+| `Offichat.Api` | HTTP uçları, WebSocket bağlantıları, ayarlar |
+| `Offichat.Tests` | Birim ve uçtan uca testler |
 
-6. **Güvenlik Önlemleri**  
-   - Paket doğrulama ve client doğrulama mekanizması eklemek.  
-   - DoS saldırılarını önlemek için rate limiting uygulamak.
+Mesajların listesi [docs/protocol.md](docs/protocol.md) içindedir.
 
-7. **Monitoring / Metrics**  
-   - Aktif session sayısı, paket gönderim/alım istatistikleri gibi metrikleri toplamak.  
-   - Basit bir web dashboard üzerinden izlemek.
+## Ofis haritası
 
-8. **Heartbeat / Keepalive (opsiyonel)**  
-   - Client’ın gerçekten bağlantıda olup olmadığını kontrol etmek için heartbeat paketleri eklemek.
+Harita `Offichat.Api/Maps/office.json` dosyasıdır. Sunucu hareketleri bu haritaya göre denetler ve haritayı
+istemcilere gönderir; bu yüzden düzeni değiştirmek için istemciyi güncellemek gerekmez. `rows` içinde
+`#` duvardır; `.` `,` `:` `;` zemin türleridir. Testler her odaya ve koltuğa ulaşılabildiğini denetler.
 
----
+## Yayına alma
+
+- **Raspberry Pi veya kendi sunucun:** [docs/raspberry-pi.md](docs/raspberry-pi.md) HTTPS, alan adı,
+  yedekler ve güncellemeyi adım adım anlatır.
+- **TLS:** Şifreler ve sohbet şifresiz gitmemeli. `compose.yaml` bunu Cloudflare Tunnel ile yapar. Başka bir
+  ters vekil kullanırsan WebSocket'i iletmeli ve ziyaretçinin adresini `X-Forwarded-For` ile göndermeli;
+  giriş denemesi sınırı bu adrese göre sayar.
+- **Tarayıcı istemcisi:** Compose, `web/` klasöründeki web çıktısını `/` adresinde yayınlar.
+- **Ayarlar:** `appsettings.json` içindeki her değer ortam değişkeniyle değiştirilebilir, örneğin
+  `ConnectionStrings__DefaultConnection` veya `Office__AwayAfter`.
+- **Tek kopya:** Kimin nerede olduğu bellekte tutulur, bu yüzden aynı anda yalnızca bir sunucu çalıştır.
+- **Gizlilik:** Yalnızca tüm ofise yazılan mesajlar saklanır; yakındakilere yazılanlar ve fısıltılar saklanmaz.

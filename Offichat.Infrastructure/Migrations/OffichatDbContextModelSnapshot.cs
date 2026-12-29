@@ -17,10 +17,42 @@ namespace Offichat.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.0")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("Offichat.Domain.Entities.AuthSession", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("bytea");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AuthSessions");
+                });
 
             modelBuilder.Entity("Offichat.Domain.Entities.ChatLog", b =>
                 {
@@ -56,6 +88,8 @@ namespace Offichat.Infrastructure.Migrations
                         .HasColumnType("character varying(20)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Type", "Id");
 
                     b.ToTable("ChatLogs");
                 });
@@ -95,17 +129,6 @@ namespace Offichat.Infrastructure.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("Players");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            AppearanceData = "{ \"type\": \"default_admin\" }",
-                            DisplayName = "Admin",
-                            JobTitle = "System Administrator",
-                            StatusMessage = "Watching you...",
-                            UserId = 1
-                        });
                 });
 
             modelBuilder.Entity("Offichat.Domain.Entities.Role", b =>
@@ -169,16 +192,17 @@ namespace Offichat.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
+                });
 
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            PasswordHash = "admin123_HASHED",
-                            RoleId = 1,
-                            Username = "admin"
-                        });
+            modelBuilder.Entity("Offichat.Domain.Entities.AuthSession", b =>
+                {
+                    b.HasOne("Offichat.Domain.Entities.User", "User")
+                        .WithMany("Sessions")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Offichat.Domain.Entities.Player", b =>
@@ -211,6 +235,8 @@ namespace Offichat.Infrastructure.Migrations
             modelBuilder.Entity("Offichat.Domain.Entities.User", b =>
                 {
                     b.Navigation("Players");
+
+                    b.Navigation("Sessions");
                 });
 #pragma warning restore 612, 618
         }

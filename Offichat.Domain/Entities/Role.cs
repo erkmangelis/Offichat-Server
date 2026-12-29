@@ -1,20 +1,11 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.ComponentModel.DataAnnotations;
+namespace Offichat.Domain.Entities;
 
-namespace Offichat.Domain.Entities
+public class Role
 {
-    public class Role
-    {
-        public int Id { get; set; }
+    public const int AdminId = 1;
+    public const int UserId = 2;
 
-        [Required, MaxLength(50)]
-        public string Name { get; set; } // "Admin", "User"
-
-        // Navigation Property: Bu role sahip kullanıcıları görmek için (ICollection mantıklı)
-        public ICollection<User> Users { get; set; }
-    }
+    public int Id { get; set; }
+    public required string Name { get; set; }
+    public ICollection<User> Users { get; } = [];
 }

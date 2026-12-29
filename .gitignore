@@ -361,3 +361,13 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Browser build of the client, copied here at release time
+Offichat.Api/wwwroot/
+
+# Local secrets
+.env
+
+# What a hosted copy keeps next to compose.yaml
+/web/
+/backups/

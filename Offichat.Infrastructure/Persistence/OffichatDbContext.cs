@@ -1,62 +1,52 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using Offichat.Application.Accounts;
 using Offichat.Domain.Entities;
-using System;
-using System.Collections.Generic;
-using System.Reflection.Emit;
 
-namespace Offichat.Infrastructure.Persistence
+namespace Offichat.Infrastructure.Persistence;
+
+public class OffichatDbContext(DbContextOptions<OffichatDbContext> options) : DbContext(options)
 {
-    public class OffichatDbContext : DbContext
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Role> Roles => Set<Role>();
+    public DbSet<Player> Players => Set<Player>();
+    public DbSet<ChatLog> ChatLogs => Set<ChatLog>();
+    public DbSet<AuthSession> AuthSessions => Set<AuthSession>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        // Design-time creation (Migration oluştururken) için boş constructor gerekebilir
-        public OffichatDbContext() { }
-
-        public OffichatDbContext(DbContextOptions<OffichatDbContext> options) : base(options) { }
-
-        public DbSet<User> Users { get; set; }
-        public DbSet<Role> Roles { get; set; }
-        public DbSet<Player> Players { get; set; }
-        public DbSet<ChatLog> ChatLogs { get; set; }
-
-        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        modelBuilder.Entity<Role>(role =>
         {
-            // Indexler
-            modelBuilder.Entity<User>()
-                .HasIndex(u => u.Username)
-                .IsUnique();
+            role.Property(r => r.Name).HasMaxLength(50);
+            role.HasData(
+                new Role { Id = Role.AdminId, Name = "Admin" },
+                new Role { Id = Role.UserId, Name = "User" });
+        });
 
-            // DATA SEEDING (Başlangıç Verileri)
+        modelBuilder.Entity<User>(user =>
+        {
+            // Wider than AccountRules allows, because accounts from the first version may be longer.
+            user.Property(u => u.Username).HasMaxLength(50);
+            user.HasIndex(u => u.Username).IsUnique();
+        });
 
-            // 1. Rolleri oluştur
-            modelBuilder.Entity<Role>().HasData(
-                new Role { Id = 1, Name = "Admin" },
-                new Role { Id = 2, Name = "User" }
-            );
+        modelBuilder.Entity<Player>(player =>
+        {
+            player.Property(p => p.DisplayName).HasMaxLength(AccountRules.DisplayNameMaxLength);
+            player.Property(p => p.JobTitle).HasMaxLength(AccountRules.JobTitleMaxLength);
+            player.Property(p => p.StatusMessage).HasMaxLength(AccountRules.StatusMessageMaxLength);
+            player.Property(p => p.AppearanceData).HasColumnType("jsonb");
+        });
 
-            // 2. Admin Kullanıcısını oluştur
-            modelBuilder.Entity<User>().HasData(
-                new User
-                {
-                    Id = 1,
-                    Username = "admin",
-                    PasswordHash = "admin123_HASHED", // LoginHandler'da bunu doğrulayacak algoritma olmalı
-                    RoleId = 1, // Admin rolü
-                    CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc)
-                }
-            );
+        modelBuilder.Entity<ChatLog>(log =>
+        {
+            log.Property(l => l.Type).HasMaxLength(20);
+            log.HasIndex(l => new { l.Type, l.Id });
+        });
 
-            // Default Admin Oyuncusu
-            modelBuilder.Entity<Player>().HasData(
-                new Player
-                {
-                    Id = 1,
-                    UserId = 1,
-                    DisplayName = "Admin",
-                    JobTitle = "System Administrator",
-                    StatusMessage = "Watching you...",
-                    AppearanceData = "{ \"type\": \"default_admin\" }"
-                }
-            );
-        }
+        modelBuilder.Entity<AuthSession>(session =>
+        {
+            session.Property(s => s.TokenHash).HasMaxLength(32);
+            session.HasIndex(s => s.TokenHash).IsUnique();
+        });
     }
 }
