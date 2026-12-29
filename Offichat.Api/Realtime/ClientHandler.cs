@@ -1,0 +1,191 @@
+using System.Net.WebSockets;
+using Offichat.Application.Accounts;
+using Offichat.Application.Office;
+using Offichat.Application.Protocol;
+
+namespace Offichat.Api.Realtime;
+
+/// <summary>Runs one client's connection, from the hello until it closes.</summary>
+public sealed class ClientHandler(
+    OfficeWorld world,
+    OfficeOptions options,
+    IServiceScopeFactory scopes,
+    TimeProvider time,
+    IHostApplicationLifetime lifetime,
+    ILogger<ClientHandler> logger)
+{
+    private static readonly TimeSpan HelloTimeout = TimeSpan.FromSeconds(10);
+
+    public async Task HandleAsync(HttpContext context)
+    {
+        if (!context.WebSockets.IsWebSocketRequest)
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
+
+        using var socket = await context.WebSockets.AcceptWebSocketAsync();
+        using var connection = new ClientConnection(socket);
+        await using var stopping = lifetime.ApplicationStopping.Register(
+            () => connection.Close((int)WebSocketCloseStatus.EndpointUnavailable));
+        var writing = connection.WriteLoopAsync();
+        try
+        {
+            if (await SignInAsync(connection) is { } profile)
+                await RunAsync(profile, connection);
+        }
+        catch (Exception e) when (e is WebSocketException or OperationCanceledException)
+        {
+            // The client vanished without closing, or didn't answer in time.
+        }
+        finally
+        {
+            connection.Close((int)WebSocketCloseStatus.NormalClosure);
+            await writing;
+        }
+    }
+
+    private async Task<Profile?> SignInAsync(ClientConnection connection)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(connection.Aborted);
+        timeout.CancelAfter(HelloTimeout);
+
+        if (await connection.ReceiveAsync(timeout.Token) is not { } bytes)
+            return null;
+        if (ProtocolJson.Deserialize(bytes.Span) is not HelloMessage hello)
+        {
+            connection.Close(CloseCodes.Unauthorized);
+            return null;
+        }
+        if (hello.Version != ProtocolJson.Version)
+        {
+            connection.Close(CloseCodes.UnsupportedVersion);
+            return null;
+        }
+
+        await using var scope = scopes.CreateAsyncScope();
+        var profile = await scope.ServiceProvider.GetRequiredService<IAccountService>()
+            .AuthenticateAsync(hello.Token, timeout.Token);
+        if (profile is null)
+            connection.Close(CloseCodes.Unauthorized);
+        return profile;
+    }
+
+    private async Task RunAsync(Profile profile, ClientConnection connection)
+    {
+        var ct = connection.Aborted;
+        IReadOnlyList<ChatMessage> history;
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            history = await scope.ServiceProvider.GetRequiredService<IChatHistory>()
+                .RecentAsync(options.ChatHistorySize, ct);
+        }
+
+        world.Join(profile, connection, history);
+        logger.LogInformation("Player {PlayerId} joined; {Online} online", profile.PlayerId, world.OnlineCount);
+        try
+        {
+            var limits = new MessageLimits(time);
+            while (await connection.ReceiveAsync(ct) is { } bytes && !connection.IsClosing)
+                await DispatchAsync(profile.PlayerId, connection, bytes, limits, ct);
+        }
+        finally
+        {
+            world.Leave(profile.PlayerId, connection);
+            logger.LogInformation("Player {PlayerId} left; {Online} online", profile.PlayerId, world.OnlineCount);
+        }
+    }
+
+    private async Task DispatchAsync(
+        int playerId, ClientConnection connection, ReadOnlyMemory<byte> bytes, MessageLimits limits, CancellationToken ct)
+    {
+        if (!limits.All.TryTake())
+        {
+            SendError(connection, ErrorCodes.RateLimited);
+            return;
+        }
+
+        switch (ProtocolJson.Deserialize(bytes.Span))
+        {
+            case MoveMessage move:
+                world.Move(playerId, connection, move);
+                break;
+
+            case SendChatMessage or SendEmoteMessage or SetPresenceMessage or UpdateProfileMessage
+                when !limits.Social.TryTake():
+                SendError(connection, ErrorCodes.RateLimited);
+                break;
+
+            case SendChatMessage chat:
+                if (world.Chat(playerId, connection, chat) is { } message)
+                    await StoreAsync(message, ct);
+                break;
+
+            case SendEmoteMessage emote:
+                world.Emote(playerId, connection, emote.Emote);
+                break;
+
+            case SetPresenceMessage presence:
+                world.SetPresence(playerId, connection, presence.Presence);
+                break;
+
+            case UpdateProfileMessage update:
+                await UpdateProfileAsync(playerId, connection, update, ct);
+                break;
+
+            default:
+                SendError(connection, ErrorCodes.InvalidMessage);
+                break;
+        }
+    }
+
+    private async Task StoreAsync(ChatMessage message, CancellationToken ct)
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<IChatHistory>().AddAsync(message, ct);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // Everyone has already seen the message; only the history will miss it.
+            logger.LogError(e, "Could not store a chat message");
+        }
+    }
+
+    private async Task UpdateProfileAsync(
+        int playerId, ClientConnection connection, UpdateProfileMessage update, CancellationToken ct)
+    {
+        var profile = new Profile(
+            playerId,
+            AccountRules.CleanText(update.DisplayName),
+            AccountRules.CleanText(update.JobTitle),
+            AccountRules.CleanText(update.StatusMessage),
+            update.Appearance);
+
+        if (profile.DisplayName.Length is 0 or > AccountRules.DisplayNameMaxLength
+            || profile.JobTitle.Length > AccountRules.JobTitleMaxLength
+            || profile.StatusMessage.Length > AccountRules.StatusMessageMaxLength
+            || !profile.Appearance.IsValid)
+        {
+            SendError(connection, ErrorCodes.InvalidProfile);
+            return;
+        }
+
+        await using (var scope = scopes.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<IAccountService>().SaveProfileAsync(profile, ct);
+        world.UpdateProfile(playerId, connection, profile);
+    }
+
+    private static void SendError(ClientConnection connection, string code) =>
+        connection.Send(ProtocolJson.Serialize(new ErrorMessage(code)));
+
+    private sealed class MessageLimits(TimeProvider time)
+    {
+        /// <summary>A walking client sends about ten messages a second.</summary>
+        public TokenBucket All { get; } = new(capacity: 60, refillPerSecond: 30, time);
+
+        /// <summary>Things that people see or that touch the database.</summary>
+        public TokenBucket Social { get; } = new(capacity: 8, refillPerSecond: 1.5, time);
+    }
+}

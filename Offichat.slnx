@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="Offichat.Api/Offichat.Api.csproj" />
+  <Project Path="Offichat.Application/Offichat.Application.csproj" />
+  <Project Path="Offichat.Domain/Offichat.Domain.csproj" />
+  <Project Path="Offichat.Infrastructure/Offichat.Infrastructure.csproj" />
+  <Project Path="Offichat.Tests/Offichat.Tests.csproj" />
+</Solution>

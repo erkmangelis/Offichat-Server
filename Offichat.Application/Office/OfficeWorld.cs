@@ -1,0 +1,312 @@
+using Offichat.Application.Accounts;
+using Offichat.Application.Protocol;
+
+namespace Offichat.Application.Office;
+
+/// <summary>
+/// Who is in the office, where they are and who can hear them. All state lives in memory behind one
+/// lock; nothing inside the lock waits, because sending only puts bytes in the client's own queue.
+/// </summary>
+public sealed class OfficeWorld(OfficeMap map, OfficeOptions options, TimeProvider time)
+{
+    // Phones and laptops deliver moves in clumps, so allow one second of walking to arrive at once.
+    private const double SpeedTolerance = 1.25;
+
+    private readonly Lock _lock = new();
+    private readonly Dictionary<int, Occupant> _occupants = [];
+    private readonly Dictionary<int, (float X, float Y)> _lastPositions = [];
+    private int _nextSpawn;
+
+    public OfficeMap Map => map;
+
+    public int OnlineCount
+    {
+        get
+        {
+            lock (_lock)
+                return _occupants.Count;
+        }
+    }
+
+    /// <summary>
+    /// Puts someone in the office and sends them the welcome message. If they are already in it from
+    /// another device, that device is signed out and the new one takes over in place.
+    /// </summary>
+    public void Join(Profile profile, IClientLink link, IReadOnlyList<ChatMessage> history)
+    {
+        lock (_lock)
+        {
+            if (_occupants.TryGetValue(profile.PlayerId, out var occupant))
+            {
+                occupant.Link.Close(CloseCodes.SignedInElsewhere);
+                occupant.Link = link;
+                occupant.Profile = profile;
+                Touch(occupant);
+                Broadcast(new PlayerUpdatedMessage(occupant.State), except: profile.PlayerId);
+            }
+            else
+            {
+                var (x, y) = ChooseStart(profile.PlayerId);
+                occupant = new Occupant(profile, link, x, y, NewMoveBudget(), time.GetTimestamp());
+                _occupants.Add(profile.PlayerId, occupant);
+                Broadcast(new JoinedMessage(occupant.State), except: profile.PlayerId);
+            }
+
+            Send(occupant, new WelcomeMessage(
+                profile.PlayerId,
+                options.WalkSpeed,
+                options.NearbyRadius,
+                map,
+                [.. _occupants.Values.Select(o => o.State)],
+                history));
+        }
+    }
+
+    /// <summary>Does nothing when the person has since connected again through another link.</summary>
+    public void Leave(int playerId, IClientLink link)
+    {
+        lock (_lock)
+        {
+            if (!TryGet(playerId, link, out var occupant))
+                return;
+            _occupants.Remove(playerId);
+            _lastPositions[playerId] = (occupant.X, occupant.Y);
+            Broadcast(new LeftMessage(playerId));
+        }
+    }
+
+    public void Move(int playerId, IClientLink link, MoveMessage move)
+    {
+        lock (_lock)
+        {
+            if (!TryGet(playerId, link, out var occupant))
+                return;
+
+            if (!IsAllowed(occupant, move))
+            {
+                Send(occupant, new CorrectMessage(occupant.X, occupant.Y));
+                return;
+            }
+
+            occupant.X = move.X;
+            occupant.Y = move.Y;
+            occupant.Facing = move.Facing;
+            occupant.Pose = move.Pose;
+            occupant.Moved = true;
+            Touch(occupant);
+        }
+    }
+
+    /// <summary>Tells everyone who moved since the last call, in one message.</summary>
+    public void FlushMoves()
+    {
+        lock (_lock)
+        {
+            var moves = new List<MoveState>();
+            foreach (var occupant in _occupants.Values.Where(o => o.Moved))
+            {
+                occupant.Moved = false;
+                moves.Add(new MoveState(
+                    occupant.Profile.PlayerId, occupant.X, occupant.Y, occupant.Facing, occupant.Pose));
+            }
+            if (moves.Count > 0)
+                Broadcast(new MovesMessage(moves));
+        }
+    }
+
+    /// <summary>
+    /// Delivers a message to the people who can hear it. Returns the message when it was meant for
+    /// the whole office, so that the caller can store it, and null otherwise.
+    /// </summary>
+    public ChatMessage? Chat(int playerId, IClientLink link, SendChatMessage chat)
+    {
+        var text = AccountRules.CleanText(chat.Text);
+        lock (_lock)
+        {
+            if (!TryGet(playerId, link, out var sender) || text.Length == 0)
+                return null;
+            if (text.Length > options.ChatMaxLength)
+            {
+                Send(sender, new ErrorMessage(ErrorCodes.MessageTooLong));
+                return null;
+            }
+
+            Touch(sender);
+            var message = new ChatMessage(
+                playerId, sender.Profile.DisplayName, chat.Scope, text, time.GetUtcNow().UtcDateTime);
+
+            switch (chat.Scope)
+            {
+                case ChatScope.Office:
+                    Broadcast(message);
+                    return message;
+
+                case ChatScope.Nearby:
+                    var bytes = ProtocolJson.Serialize(message);
+                    foreach (var listener in _occupants.Values.Where(o => CanHear(sender, o)))
+                        listener.Link.Send(bytes);
+                    return null;
+
+                case ChatScope.Whisper:
+                    if (chat.To is not { } to || to == playerId || !_occupants.TryGetValue(to, out var receiver))
+                    {
+                        Send(sender, new ErrorMessage(ErrorCodes.PlayerOffline));
+                        return null;
+                    }
+                    message = message with { To = to };
+                    Send(receiver, message);
+                    Send(sender, message);
+                    return null;
+
+                default:
+                    return null;
+            }
+        }
+    }
+
+    public void Emote(int playerId, IClientLink link, EmoteKind emote)
+    {
+        lock (_lock)
+        {
+            if (!TryGet(playerId, link, out var occupant))
+                return;
+            Touch(occupant);
+            Broadcast(new EmoteMessage(playerId, emote));
+        }
+    }
+
+    public void SetPresence(int playerId, IClientLink link, Presence presence)
+    {
+        lock (_lock)
+        {
+            if (!TryGet(playerId, link, out var occupant))
+                return;
+            occupant.LastActive = time.GetTimestamp();
+            occupant.IsAutoAway = false;
+            ChangePresence(occupant, presence);
+        }
+    }
+
+    public void UpdateProfile(int playerId, IClientLink link, Profile profile)
+    {
+        lock (_lock)
+        {
+            if (!TryGet(playerId, link, out var occupant))
+                return;
+            occupant.Profile = profile;
+            Touch(occupant);
+            Broadcast(new PlayerUpdatedMessage(occupant.State));
+        }
+    }
+
+    /// <summary>Marks people who have been still for a while as away.</summary>
+    public void MarkIdleAsAway()
+    {
+        lock (_lock)
+        {
+            foreach (var occupant in _occupants.Values)
+            {
+                if (occupant.Presence != Presence.Available
+                    || time.GetElapsedTime(occupant.LastActive) < options.AwayAfter)
+                    continue;
+                occupant.IsAutoAway = true;
+                ChangePresence(occupant, Presence.Away);
+            }
+        }
+    }
+
+    private bool CanHear(Occupant speaker, Occupant listener)
+    {
+        var speakerRoom = PrivateRoomOf(speaker);
+        var listenerRoom = PrivateRoomOf(listener);
+        if (speakerRoom is not null || listenerRoom is not null)
+            return speakerRoom == listenerRoom;
+        return OfficeMap.Distance(speaker.X, speaker.Y, listener.X, listener.Y) <= options.NearbyRadius;
+    }
+
+    private Zone? PrivateRoomOf(Occupant occupant) =>
+        map.ZoneAt(occupant.X, occupant.Y) is { Private: true } zone ? zone : null;
+
+    private bool IsAllowed(Occupant occupant, MoveMessage move)
+    {
+        if (!map.IsClearPath(occupant.X, occupant.Y, move.X, move.Y))
+            return false;
+        if (move.Pose == Pose.Sit && !IsFreeSeat(occupant, move))
+            return false;
+        return occupant.MoveBudget.TryTake(OfficeMap.Distance(occupant.X, occupant.Y, move.X, move.Y));
+    }
+
+    private bool IsFreeSeat(Occupant occupant, MoveMessage move) =>
+        map.IsSeatAt(move.X, move.Y)
+        && !_occupants.Values.Any(o =>
+            o != occupant
+            && o.Pose == Pose.Sit
+            && OfficeMap.Distance(o.X, o.Y, move.X, move.Y) < map.TileSize / 2f);
+
+    /// <summary>People come back to where they last were; new people start at the entrance.</summary>
+    private (float X, float Y) ChooseStart(int playerId)
+    {
+        if (_lastPositions.Remove(playerId, out var last))
+            return last;
+        return map.CenterOf(map.Spawns[_nextSpawn++ % map.Spawns.Count]);
+    }
+
+    private TokenBucket NewMoveBudget()
+    {
+        var pixelsPerSecond = options.WalkSpeed * SpeedTolerance;
+        return new TokenBucket(pixelsPerSecond, pixelsPerSecond, time);
+    }
+
+    private void Touch(Occupant occupant)
+    {
+        occupant.LastActive = time.GetTimestamp();
+        if (!occupant.IsAutoAway)
+            return;
+        occupant.IsAutoAway = false;
+        ChangePresence(occupant, Presence.Available);
+    }
+
+    private void ChangePresence(Occupant occupant, Presence presence)
+    {
+        if (occupant.Presence == presence)
+            return;
+        occupant.Presence = presence;
+        Broadcast(new PlayerUpdatedMessage(occupant.State));
+    }
+
+    private bool TryGet(int playerId, IClientLink link, out Occupant occupant) =>
+        _occupants.TryGetValue(playerId, out occupant!) && ReferenceEquals(occupant.Link, link);
+
+    private static void Send(Occupant occupant, ServerMessage message) =>
+        occupant.Link.Send(ProtocolJson.Serialize(message));
+
+    private void Broadcast(ServerMessage message, int? except = null)
+    {
+        var bytes = ProtocolJson.Serialize(message);
+        foreach (var occupant in _occupants.Values)
+        {
+            if (occupant.Profile.PlayerId != except)
+                occupant.Link.Send(bytes);
+        }
+    }
+
+    private sealed class Occupant(
+        Profile profile, IClientLink link, float x, float y, TokenBucket moveBudget, long now)
+    {
+        public Profile Profile { get; set; } = profile;
+        public IClientLink Link { get; set; } = link;
+        public float X { get; set; } = x;
+        public float Y { get; set; } = y;
+        public Facing Facing { get; set; } = Facing.Down;
+        public Pose Pose { get; set; } = Pose.Idle;
+        public Presence Presence { get; set; } = Presence.Available;
+        public bool IsAutoAway { get; set; }
+        public bool Moved { get; set; }
+        public long LastActive { get; set; } = now;
+        public TokenBucket MoveBudget { get; } = moveBudget;
+
+        public PlayerState State => new(
+            Profile.PlayerId, Profile.DisplayName, Profile.JobTitle, Profile.StatusMessage,
+            Profile.Appearance, Presence, X, Y, Facing, Pose);
+    }
+}

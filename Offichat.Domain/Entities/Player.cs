@@ -1,27 +1,16 @@
-﻿using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
+namespace Offichat.Domain.Entities;
 
-namespace Offichat.Domain.Entities
+/// <summary>The character that a user walks around the office with.</summary>
+public class Player
 {
-    public class Player
-    {
-        public int Id { get; set; }
-        public int UserId { get; set; }
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public User? User { get; set; }
 
-        [Required, MaxLength(30)]
-        public string DisplayName { get; set; }
+    public required string DisplayName { get; set; }
+    public required string JobTitle { get; set; }
+    public required string StatusMessage { get; set; }
 
-        [MaxLength(50)]
-        public string JobTitle { get; set; } // "Backend Developer"
-
-        [MaxLength(100)]
-        public string StatusMessage { get; set; } // String (Esnek) - "Kod yazıyor..."
-
-        // Görünüm verisi (JSONB)
-        // Client tarafında: { "hair": 1, "color": "blue" }
-        [Column(TypeName = "jsonb")]
-        public string AppearanceData { get; set; }
-
-        public User User { get; set; }
-    }
+    /// <summary>Avatar choices, stored as JSON.</summary>
+    public required string AppearanceData { get; set; }
 }

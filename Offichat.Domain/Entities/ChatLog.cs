@@ -1,25 +1,20 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations;
-using System.Text;
+namespace Offichat.Domain.Entities;
 
-namespace Offichat.Domain.Entities
+/// <summary>A message sent to the whole office. Nearby chat and whispers are never stored.</summary>
+public class ChatLog
 {
-    public class ChatLog
-    {
-        public long Id { get; set; } // Çok fazla kayıt olacağı için 'long' (bigint)
+    public const string GlobalType = "Global";
 
-        public int SenderPlayerId { get; set; }
-        public string SenderName { get; set; }
+    public long Id { get; set; }
 
-        public int? ReceiverPlayerId { get; set; } // Null ise Global mesajdır
-        public string? ReceiverName { get; set; }
+    public int SenderPlayerId { get; set; }
+    public required string SenderName { get; set; }
 
-        public string Message { get; set; }
+    // Only rows written by the first version of the server have a receiver.
+    public int? ReceiverPlayerId { get; set; }
+    public string? ReceiverName { get; set; }
 
-        [MaxLength(20)]
-        public string Type { get; set; } // "Global", "Private"
-
-        public DateTime Timestamp { get; set; } = DateTime.UtcNow;
-    }
+    public required string Message { get; set; }
+    public required string Type { get; set; }
+    public DateTime Timestamp { get; set; }
 }
