@@ -21,6 +21,7 @@ builder.Services.AddSingleton(sp => sp.GetRequiredService<IOptions<OfficeOptions
 builder.Services.AddSingleton(sp => OfficeMap.Load(
     Path.Combine(AppContext.BaseDirectory, sp.GetRequiredService<OfficeOptions>().MapPath)));
 builder.Services.AddSingleton<OfficeWorld>();
+builder.Services.AddSingleton<TrafficCounter>();
 builder.Services.AddSingleton<ClientHandler>();
 builder.Services.AddHostedService<OfficeTicker>();
 

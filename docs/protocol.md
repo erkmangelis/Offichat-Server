@@ -30,6 +30,7 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 | `presence` | `presence` | `available`, `busy`, `away`. |
 | `profile` | `displayName`, `jobTitle`, `statusMessage`, `appearance` | Kalıcı olarak saklanır. |
 | `emote` | `emote` | `wave`, `heart`, `laugh`, `thumbsUp`, `question`, `coffee`. |
+| `ping` | `id` | Bağlantıyı ölçer. Kişiyi etkin saymaz. |
 
 `facing`: `down`, `up`, `left`, `right`. `pose`: `idle`, `walk`, `sit`.
 
@@ -45,6 +46,7 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 | `chat` | `from`, `name`, `scope`, `text`, `at`, `to?` | Gönderen de kendi mesajını buradan alır. |
 | `emote` | `id`, `emote` | |
 | `error` | `code` | `rate_limited`, `invalid_message`, `invalid_profile`, `message_too_long`, `player_offline`. |
+| `pong` | `id`, `queued`, `server: {uptime, messagesIn, messagesOut, bytesIn, bytesOut}` | `ping` yanıtı. `queued`: bu istemciye gönderilmeyi bekleyen mesaj sayısı. `server`: sunucu açıldığından beri bütün istemcilerin toplamı; `uptime` saniyedir. |
 
 ### Kapanış kodları
 

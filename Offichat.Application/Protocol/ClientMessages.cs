@@ -11,6 +11,7 @@ namespace Offichat.Application.Protocol;
 [JsonDerivedType(typeof(SetPresenceMessage), "presence")]
 [JsonDerivedType(typeof(UpdateProfileMessage), "profile")]
 [JsonDerivedType(typeof(SendEmoteMessage), "emote")]
+[JsonDerivedType(typeof(PingMessage), "ping")]
 public abstract record ClientMessage;
 
 /// <summary>Must be the first message on a connection.</summary>
@@ -29,3 +30,6 @@ public sealed record UpdateProfileMessage(
     Appearance Appearance) : ClientMessage;
 
 public sealed record SendEmoteMessage(EmoteKind Emote) : ClientMessage;
+
+/// <summary>Asks for a <see cref="PongMessage"/> with the same id, to measure the connection.</summary>
+public sealed record PingMessage(int Id) : ClientMessage;
