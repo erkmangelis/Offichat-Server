@@ -38,7 +38,7 @@ public sealed class VoiceOptions
 /// <summary>
 /// Signs LiveKit access tokens: a JSON Web Token that names the person, so nobody can pose as someone else.
 /// The whole office is one LiveKit room. Who hears whom is decided by <see cref="OfficeWorld"/>, and each
-/// speaker's client tells LiveKit to give its sound and screen only to those people.
+/// speaker's client tells LiveKit to give its sound and pictures only to those people.
 /// </summary>
 public sealed class LiveKitPasses(VoiceOptions options, TimeProvider time) : IVoicePasses
 {
@@ -46,7 +46,7 @@ public sealed class LiveKitPasses(VoiceOptions options, TimeProvider time) : IVo
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan ClockDifference = TimeSpan.FromMinutes(1);
 
-    private static readonly string[] AllowedSources = ["microphone", "screen_share"];
+    private static readonly string[] AllowedSources = ["microphone", "camera", "screen_share"];
 
     public VoicePassMessage Create(int playerId)
     {

@@ -15,6 +15,7 @@ sunucu yalnızca kimin kimi duyacağına karar verir. Ayarlar boşsa ses kapalı
 
 Ekran paylaşımı da aynı bağlantıyı ve aynı listeyi kullanır: ekranını yalnızca seni duyabilenler görebilir.
 Görüntü, biri "İzle" deyince indirilmeye başlar; kimse izlemiyorsa paylaşan da göndermez.
+Kamera da böyledir, ama yakındakilerin kameraları kendiliğinden, küçük resimler olarak görünür.
 
 ## Açmak
 
