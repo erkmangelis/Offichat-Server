@@ -19,6 +19,8 @@ namespace Offichat.Application.Protocol;
 [JsonDerivedType(typeof(CallMessage), "call")]
 [JsonDerivedType(typeof(CaptionMessage), "caption")]
 [JsonDerivedType(typeof(RecordingAllowedMessage), "recordingAllowed")]
+[JsonDerivedType(typeof(GameMessage), "game")]
+[JsonDerivedType(typeof(GameClosedMessage), "gameClosed")]
 [JsonDerivedType(typeof(ErrorMessage), "error")]
 [JsonDerivedType(typeof(PongMessage), "pong")]
 public abstract record ServerMessage;
@@ -106,6 +108,29 @@ public sealed record CaptionMessage(int Id, string Text, bool Final) : ServerMes
 
 /// <summary>Tells a recorder whether they may keep that person's voice.</summary>
 public sealed record RecordingAllowedMessage(int Id, bool Allow) : ServerMessage;
+
+/// <summary>The game at the table that the receiver has open, each time it changes.</summary>
+public sealed record GameMessage(int Table, GameView Game) : ServerMessage;
+
+/// <summary>The receiver doesn't see that table any more.</summary>
+public sealed record GameClosedMessage(int Table) : ServerMessage;
+
+public sealed record GamePlayer(int Id, string Name, int Score);
+
+/// <summary>A game as one person may see it. Only what this kind of game has is filled in.</summary>
+public sealed record GameView(
+    GameKind Kind, GamePhase Phase, IReadOnlyList<GamePlayer> Players, int MinPlayers, int MaxPlayers)
+{
+    /// <summary>Row after row: "." for empty, or the index of the player.</summary>
+    public string? Board { get; init; }
+    public int? Columns { get; init; }
+    /// <summary>The id of the player whose turn it is.</summary>
+    public int? Turn { get; init; }
+    /// <summary>The id of the winner. Missing after a draw.</summary>
+    public int? Winner { get; init; }
+    /// <summary>The cells that won.</summary>
+    public IReadOnlyList<int>? Line { get; init; }
+}
 
 /// <summary>A code that the client translates. The connection stays open unless the socket closes.</summary>
 public sealed record ErrorMessage(string Code) : ServerMessage;

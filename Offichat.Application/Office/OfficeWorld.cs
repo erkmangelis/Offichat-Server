@@ -7,7 +7,7 @@ namespace Offichat.Application.Office;
 /// Who is in the office, where they are and who can hear them. All state lives in memory behind one
 /// lock; nothing inside the lock waits, because sending only puts bytes in the client's own queue.
 /// </summary>
-public sealed class OfficeWorld(
+public sealed partial class OfficeWorld(
     OfficeMap map, OfficeOptions options, TimeProvider time, IVoicePasses? voicePasses = null)
 {
     // Phones and laptops deliver moves in clumps, so allow one second of walking to arrive at once.
@@ -49,6 +49,7 @@ public sealed class OfficeWorld(
             {
                 occupant.Link.Close(CloseCodes.SignedInElsewhere);
                 EndCall(occupant);
+                CloseTable(occupant);
                 occupant.Link = link;
                 occupant.Profile = profile;
                 occupant.LeaveVoice();
@@ -141,6 +142,7 @@ public sealed class OfficeWorld(
             {
                 Broadcast(new MovesMessage(moves));
                 _hearingMayHaveChanged = true;
+                CloseTablesLeftBehind();
             }
             StopRinging();
             if (_hearingMayHaveChanged)
@@ -555,6 +557,7 @@ public sealed class OfficeWorld(
     {
         var playerId = occupant.Profile.PlayerId;
         EndCall(occupant);
+        CloseTable(occupant);
         _occupants.Remove(playerId);
         _lastPositions[playerId] = (occupant.X, occupant.Y);
         _hearingMayHaveChanged = true;
@@ -642,6 +645,8 @@ public sealed class OfficeWorld(
         /// <summary>The other person of a call, from the first ring on.</summary>
         public Occupant? Partner { get; set; }
         public long RingingSince { get; set; }
+        /// <summary>The game that they are looking at.</summary>
+        public GameTable? Table { get; set; }
         public bool IsAdmin { get; init; }
         public bool IsAnnouncing { get; set; }
         public bool IsRecording { get; set; }
