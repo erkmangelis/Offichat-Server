@@ -97,9 +97,10 @@ public sealed class AccountService(OffichatDbContext db, TimeProvider time) : IA
             .Where(s => s.TokenHash == hash && s.ExpiresAt > now)
             .SelectMany(s => s.User!.Players)
             .OrderBy(p => p.Id)
+            .Include(p => p.User)
             .AsNoTracking()
             .FirstOrDefaultAsync(ct);
-        return player is null ? null : ToProfile(player);
+        return player is null ? null : ToProfile(player) with { Username = player.User!.Username };
     }
 
     public async Task SaveProfileAsync(Profile profile, CancellationToken ct)

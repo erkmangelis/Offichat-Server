@@ -16,10 +16,12 @@ namespace Offichat.Application.Protocol;
 [JsonDerivedType(typeof(EmoteMessage), "emote")]
 [JsonDerivedType(typeof(VoicePassMessage), "voicePass")]
 [JsonDerivedType(typeof(HearingMessage), "hearing")]
+[JsonDerivedType(typeof(CallMessage), "call")]
 [JsonDerivedType(typeof(ErrorMessage), "error")]
 [JsonDerivedType(typeof(PongMessage), "pong")]
 public abstract record ServerMessage;
 
+/// <summary><see cref="Muted"/> is what an admin did. Someone's own microphone is in <see cref="Voice"/>.</summary>
 public sealed record PlayerState(
     int Id,
     string DisplayName,
@@ -31,7 +33,11 @@ public sealed record PlayerState(
     float Y,
     Facing Facing,
     Pose Pose,
-    VoiceState Voice);
+    VoiceState Voice,
+    bool InCall,
+    bool Announcing,
+    bool Muted,
+    bool Admin);
 
 public sealed record MoveState(int Id, float X, float Y, Facing Facing, Pose Pose);
 
@@ -75,15 +81,19 @@ public sealed record EmoteMessage(int Id, EmoteKind Emote) : ServerMessage;
 public sealed record VoicePassMessage(string Url, string Token) : ServerMessage;
 
 /// <summary>
-/// Everyone in voice whom the receiver may hear, and who may hear the receiver: hearing always goes both
-/// ways. Replaces the previous list. The receiver's client lets only these people have its sound.
+/// Everyone in voice whom the receiver may hear, and the ids of those who may hear the receiver. These are
+/// mostly the same people. Replaces the previous lists. The receiver's client lets only
+/// <see cref="HeardBy"/> have its sound.
 /// </summary>
-public sealed record HearingMessage(IReadOnlyList<HeardPerson> People) : ServerMessage;
+public sealed record HearingMessage(IReadOnlyList<HeardPerson> People, IReadOnlyList<int> HeardBy) : ServerMessage;
 
 /// <summary>
 /// Volume goes from 0 to 1 and depends on the distance. Pan goes from -1 (left of the receiver) to 1 (right).
 /// </summary>
 public sealed record HeardPerson(int Id, float Volume, float Pan);
+
+/// <summary>Where the receiver's call with that person stands.</summary>
+public sealed record CallMessage(CallState State, int With) : ServerMessage;
 
 /// <summary>A code that the client translates. The connection stays open unless the socket closes.</summary>
 public sealed record ErrorMessage(string Code) : ServerMessage;
@@ -104,6 +114,10 @@ public static class ErrorCodes
     public const string MessageTooLong = "message_too_long";
     public const string PlayerOffline = "player_offline";
     public const string VoiceUnavailable = "voice_unavailable";
+    public const string PersonBusy = "person_busy";
+    public const string CallDeclined = "call_declined";
+    public const string CallMissed = "call_missed";
+    public const string NotAllowed = "not_allowed";
 }
 
 /// <summary>WebSocket close codes. 4000 to 4999 is the range reserved for applications.</summary>
@@ -113,4 +127,5 @@ public static class CloseCodes
     public const int UnsupportedVersion = 4002;
     public const int SignedInElsewhere = 4003;
     public const int TooSlow = 4004;
+    public const int Removed = 4005;
 }

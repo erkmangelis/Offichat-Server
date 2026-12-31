@@ -35,12 +35,12 @@ public class VoiceTests(ServerFixture server) : IClassFixture<ServerFixture>
     }
 
     private OfficeWorld NewWorld(IVoicePasses? passes = null) =>
-        new(Map, new OfficeOptions { NearbyRadius = 96 }, _time, passes);
+        new(Map, new OfficeOptions { NearbyRadius = 96, Admins = "boss, Other" }, _time, passes);
 
-    private FakeLink Join(OfficeWorld world, int id, VoiceState voice = VoiceState.Off, int tile = 1)
+    private FakeLink Join(OfficeWorld world, int id, VoiceState voice = VoiceState.Off, int tile = 1, string username = "")
     {
         var link = new FakeLink();
-        world.Join(new Profile(id, "Someone", "", "", Appearance.DefaultFor(id)), link, []);
+        world.Join(new Profile(id, "Someone", "", "", Appearance.DefaultFor(id)) { Username = username }, link, []);
         _tileOf[id] = 1;
         world.SetVoice(id, link, voice);
         WalkTo(world, id, link, tile);
@@ -58,6 +58,8 @@ public class VoiceTests(ServerFixture server) : IClassFixture<ServerFixture>
         Assert.Empty(link.All<CorrectMessage>());
         world.FlushMoves();
     }
+
+    private static IReadOnlyList<int> HeardBy(FakeLink link) => link.All<HearingMessage>().Last().HeardBy;
 
     private static IReadOnlyList<HeardPerson> Heard(FakeLink link) => link.All<HearingMessage>().Last().People;
 
@@ -185,6 +187,149 @@ public class VoiceTests(ServerFixture server) : IClassFixture<ServerFixture>
     }
 
     [Fact]
+    public void A_call_is_only_between_two_people_wherever_they_are()
+    {
+        var world = NewWorld(new FakePasses());
+        var ali = Join(world, 1, VoiceState.Live);
+        var veli = Join(world, 2, VoiceState.Live, 12);
+        var ayse = Join(world, 3, VoiceState.Live);
+
+        world.Call(1, ali, 2);
+        Assert.Equal(new CallMessage(CallState.Calling, 2), Assert.Single(ali.All<CallMessage>()));
+        Assert.Equal(new CallMessage(CallState.Ringing, 1), Assert.Single(veli.All<CallMessage>()));
+        world.Call(3, ayse, 2);
+        Assert.Equal(ErrorCodes.PersonBusy, Assert.Single(ayse.All<ErrorMessage>()).Code);
+        world.FlushMoves();
+        Assert.Equal(3, Assert.Single(Heard(ali)).Id);
+
+        world.AnswerCall(2, veli, true);
+        world.FlushMoves();
+        Assert.Equal([new HeardPerson(2, 1, 0)], Heard(ali));
+        Assert.Equal([1], HeardBy(veli));
+        Assert.Empty(Heard(ayse));
+        Assert.Empty(HeardBy(ayse));
+
+        world.HangUp(2, veli);
+        world.FlushMoves();
+        Assert.Equal(new CallMessage(CallState.Ended, 2), ali.All<CallMessage>().Last());
+        Assert.Equal(3, Assert.Single(Heard(ali)).Id);
+        Assert.False(ayse.All<PlayerUpdatedMessage>().Last(m => m.Player.Id == 1).Player.InCall);
+    }
+
+    [Fact]
+    public void A_call_can_be_declined_missed_or_refused()
+    {
+        var world = NewWorld(new FakePasses());
+        var ali = Join(world, 1, VoiceState.Live);
+        var veli = Join(world, 2);
+
+        world.Call(1, ali, 2);
+        world.AnswerCall(1, ali, true); // Only the other side can answer.
+        world.AnswerCall(2, veli, false);
+        world.Call(1, ali, 2);
+        _time.Advance(TimeSpan.FromSeconds(31));
+        world.FlushMoves();
+        world.SetPresence(2, veli, Presence.Busy);
+        world.Call(1, ali, 2);
+        world.Call(1, ali, 99);
+
+        Assert.Equal(
+            [ErrorCodes.CallDeclined, ErrorCodes.CallMissed, ErrorCodes.PersonBusy, ErrorCodes.PlayerOffline],
+            ali.All<ErrorMessage>().Select(m => m.Code));
+        Assert.Equal(
+            [CallState.Ringing, CallState.Ended, CallState.Ringing, CallState.Ended],
+            veli.All<CallMessage>().Select(m => m.State));
+    }
+
+    [Theory]
+    [InlineData("leave")]
+    [InlineData("voice off")]
+    [InlineData("other device")]
+    public void A_call_ends_when_one_side_is_gone(string how)
+    {
+        var world = NewWorld(new FakePasses());
+        var ali = Join(world, 1, VoiceState.Live);
+        var veli = Join(world, 2, VoiceState.Live);
+        world.Call(1, ali, 2);
+        world.AnswerCall(2, veli, true);
+
+        if (how == "leave")
+            world.Leave(2, veli);
+        else if (how == "voice off")
+            world.SetVoice(2, veli, VoiceState.Off);
+        else
+            Join(world, 2);
+        Assert.Equal(new CallMessage(CallState.Ended, 2), ali.All<CallMessage>().Last());
+        world.FlushMoves();
+        Assert.Empty(Heard(ali));
+    }
+
+    [Fact]
+    public void Everyone_hears_an_announcement_but_not_the_other_way_round()
+    {
+        var world = NewWorld(new FakePasses());
+        var boss = Join(world, 1, VoiceState.Live, username: "Boss");
+        var inRoom = Join(world, 2, VoiceState.Live, 12);
+        var deafened = Join(world, 3, VoiceState.Deafened);
+
+        world.Announce(2, inRoom, true);
+        Assert.Equal(ErrorCodes.NotAllowed, Assert.Single(inRoom.All<ErrorMessage>()).Code);
+        world.Announce(1, boss, true);
+        world.FlushMoves();
+        Assert.Equal([new HeardPerson(1, 1, 0)], Heard(inRoom));
+        Assert.Empty(HeardBy(inRoom));
+        Assert.Equal([2], HeardBy(boss));
+        Assert.Empty(Heard(boss));
+        Assert.Empty(Heard(deafened));
+
+        world.Announce(1, boss, false);
+        world.FlushMoves();
+        Assert.Empty(Heard(inRoom));
+    }
+
+    [Fact]
+    public void An_admin_can_mute_someone_even_after_they_come_back()
+    {
+        var world = NewWorld(new FakePasses());
+        var boss = Join(world, 1, VoiceState.Live, username: "boss");
+        var ali = Join(world, 2, VoiceState.Live);
+
+        world.Moderate(2, ali, 1, ModerationAction.Mute);
+        Assert.Equal(ErrorCodes.NotAllowed, Assert.Single(ali.All<ErrorMessage>()).Code);
+        world.Moderate(1, boss, 2, ModerationAction.Mute);
+        world.FlushMoves();
+        Assert.Empty(Heard(boss));
+        Assert.Empty(HeardBy(ali));
+        Assert.Equal(1, Assert.Single(Heard(ali)).Id);
+
+        world.Leave(2, ali);
+        ali = Join(world, 2, VoiceState.Live);
+        Assert.Empty(HeardBy(ali));
+        world.Moderate(1, boss, 2, ModerationAction.Unmute);
+        world.FlushMoves();
+        Assert.Equal([1], HeardBy(ali));
+    }
+
+    [Fact]
+    public void An_admin_can_remove_someone_for_a_while()
+    {
+        var world = NewWorld(new FakePasses());
+        var boss = Join(world, 1, username: "boss");
+        var other = Join(world, 2, username: "other");
+        var ali = Join(world, 3);
+
+        world.Moderate(1, boss, 2, ModerationAction.Remove);
+        Assert.Null(other.ClosedWith);
+        world.Moderate(1, boss, 3, ModerationAction.Remove);
+        Assert.Equal(CloseCodes.Removed, ali.ClosedWith);
+        Assert.Equal(3, Assert.Single(boss.All<LeftMessage>()).Id);
+        Assert.True(world.IsRemoved(3));
+        Assert.False(world.IsRemoved(2));
+        _time.Advance(TimeSpan.FromMinutes(11));
+        Assert.False(world.IsRemoved(3));
+    }
+
+    [Fact]
     public void Someone_with_the_microphone_on_is_not_away()
     {
         var world = NewWorld(new FakePasses());
@@ -259,5 +404,31 @@ public class VoiceTests(ServerFixture server) : IClassFixture<ServerFixture>
         var (veli, veliId) = await JoinAsync();
         using var second = veli;
         Assert.Equal(veliId, Assert.Single((await ali.NextAsync<HearingMessage>()).People).Id);
+    }
+
+    [Fact]
+    public async Task An_admin_from_the_settings_can_remove_someone()
+    {
+        var username = ServerFixture.NewName();
+        var admin = await server.RegisterAsync(username);
+        var guest = await server.RegisterAsync();
+        await using var office = server.WithWebHostBuilder(b => b.UseSetting("Office:Admins", username));
+
+        async Task<TestClient> ConnectAsync(string token)
+        {
+            var client = new TestClient(await office.Server.CreateWebSocketClient()
+                .ConnectAsync(new Uri(office.Server.BaseAddress, "ws"), CancellationToken.None));
+            await client.SendAsync(new HelloMessage(ProtocolJson.Version, token));
+            return client;
+        }
+
+        using var boss = await ConnectAsync(admin.Token);
+        Assert.True(Assert.Single((await boss.NextAsync<WelcomeMessage>()).Players).Admin);
+        using var client = await ConnectAsync(guest.Token);
+        await client.NextAsync<WelcomeMessage>();
+        await boss.SendAsync(new ModerateMessage(guest.Profile.PlayerId, ModerationAction.Remove));
+        Assert.Equal(CloseCodes.Removed, await client.CloseCodeAsync());
+        using var again = await ConnectAsync(guest.Token);
+        Assert.Equal(CloseCodes.Removed, await again.CloseCodeAsync());
     }
 }

@@ -26,6 +26,8 @@ services:
       Voice__Url: ${VOICE_URL:-}
       Voice__ApiKey: ${VOICE_API_KEY:-}
       Voice__ApiSecret: ${VOICE_API_SECRET:-}
+      # Usernames with commas in between. They may speak to everyone, and mute or remove people.
+      Office__Admins: ${ADMINS:-}
     volumes:
       # The browser build of the client. An empty folder is fine; the server then has no web page.
       - ./web:/app/wwwroot:ro

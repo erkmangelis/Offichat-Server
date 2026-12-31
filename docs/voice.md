@@ -21,6 +21,16 @@ Kamera da böyledir, ama yakındakilerin kameraları kendiliğinden görünür: 
 odalarda ekranın üst kısmında. Arka plan istenirse kişinin kendi bilgisayarında, görüntü yola çıkmadan
 bulanıklaştırılır.
 
+## Aramalar, duyurular ve yöneticiler
+
+- **Arama:** İki kişi nerede olurlarsa olsunlar yalnızca birbirlerini duyar; yanlarındakiler onları duymaz, onlar da
+  yanlarındakileri. Cevaplanmayan arama 30 saniye çalar. Durumu *Meşgul* olan aranamaz.
+- **Duyuru:** Bir yönetici açtığında sesli sohbetteki herkes onu duyar; özel odadakiler ve aramadakiler de.
+- **Susturma ve çıkarma:** Yöneticinin susturduğu kişinin sesi, kamerası ve ekranı kimseye ulaşmaz. Çıkarılan kişi 10
+  dakika geri giremez. Sunucu yeniden başlayınca ikisi de unutulur.
+
+Yöneticileri `.env` dosyasında kullanıcı adlarıyla belirle ve sunucuyu yeniden başlat: `ADMINS=ayse,mehmet`
+
 ## Açmak
 
 **Deneme için LiveKit Cloud:** [cloud.livekit.io](https://cloud.livekit.io) üzerinde ücretsiz bir proje aç ve
