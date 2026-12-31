@@ -20,6 +20,7 @@ namespace Offichat.Application.Protocol;
 [JsonDerivedType(typeof(CaptionMessage), "caption")]
 [JsonDerivedType(typeof(RecordingAllowedMessage), "recordingAllowed")]
 [JsonDerivedType(typeof(GameMessage), "game")]
+[JsonDerivedType(typeof(GameEventMessage), "gameEvent")]
 [JsonDerivedType(typeof(GameClosedMessage), "gameClosed")]
 [JsonDerivedType(typeof(ErrorMessage), "error")]
 [JsonDerivedType(typeof(PongMessage), "pong")]
@@ -42,7 +43,8 @@ public sealed record PlayerState(
     bool Announcing,
     bool Recording,
     bool Muted,
-    bool Admin);
+    bool Admin,
+    bool It);
 
 public sealed record MoveState(int Id, float X, float Y, Facing Facing, Pose Pose);
 
@@ -112,6 +114,23 @@ public sealed record RecordingAllowedMessage(int Id, bool Allow) : ServerMessage
 /// <summary>The game at the table that the receiver has open, each time it changes.</summary>
 public sealed record GameMessage(int Table, GameView Game) : ServerMessage;
 
+/// <summary>Something that happened in that game and that is not in its <see cref="GameView"/>.</summary>
+public sealed record GameEventMessage(int Table, GameEvent Event) : ServerMessage;
+
+public sealed record GameEvent(GameEventKind Kind)
+{
+    public int? Player { get; init; }
+    /// <summary>A wrong guess. Missing for a right one.</summary>
+    public string? Text { get; init; }
+    /// <summary>
+    /// The x and y of each point of a line, or a frame of pong: the ball's x and y, its speed in both
+    /// directions, and the middle of the left and the right bat.
+    /// </summary>
+    public IReadOnlyList<float>? Values { get; init; }
+    public int? Color { get; init; }
+    public int? Size { get; init; }
+}
+
 /// <summary>The receiver doesn't see that table any more.</summary>
 public sealed record GameClosedMessage(int Table) : ServerMessage;
 
@@ -130,6 +149,13 @@ public sealed record GameView(
     public int? Winner { get; init; }
     /// <summary>The cells that won.</summary>
     public IReadOnlyList<int>? Line { get; init; }
+    /// <summary>What is drawn, with "_" for each letter while this person may not know it.</summary>
+    public string? Word { get; init; }
+    /// <summary>The word was shown, and the next person draws soon.</summary>
+    public bool? Revealed { get; init; }
+    /// <summary>The ids of those who found the word.</summary>
+    public IReadOnlyList<int>? Guessed { get; init; }
+    public int? SecondsLeft { get; init; }
 }
 
 /// <summary>A code that the client translates. The connection stays open unless the socket closes.</summary>

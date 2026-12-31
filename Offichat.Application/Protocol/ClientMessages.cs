@@ -77,7 +77,14 @@ public sealed record OpenTableMessage(int Table) : ClientMessage;
 public sealed record CloseTableMessage : ClientMessage;
 
 /// <summary>At the table that is open. Which fields are needed depends on the action.</summary>
-public sealed record GameActionMessage(GameAction Action, int? Cell = null) : ClientMessage;
+public sealed record GameActionMessage(
+    GameAction Action,
+    int? Cell = null,
+    string? Text = null,
+    IReadOnlyList<int>? Points = null,
+    int? Color = null,
+    int? Size = null,
+    float? Position = null) : ClientMessage;
 
 /// <summary>Asks for a <see cref="PongMessage"/> with the same id, to measure the connection.</summary>
 public sealed record PingMessage(int Id) : ClientMessage;

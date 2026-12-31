@@ -52,7 +52,29 @@ public enum ChatScope
 
 public enum EmoteKind { Wave, Heart, Laugh, ThumbsUp, Question, Coffee }
 
-public enum GameKind { TicTacToe, ConnectFour }
+public enum GameKind
+{
+    TicTacToe,
+    ConnectFour,
+    /// <summary>One draws, the others guess.</summary>
+    Drawing,
+    /// <summary>Through the whole office.</summary>
+    Tag,
+    Pong,
+    /// <summary>A ready-made web page that people play alone. The server has nothing to do with it.</summary>
+    Web2048,
+}
+
+public enum GameEventKind
+{
+    /// <summary>Somebody drew.</summary>
+    Line,
+    /// <summary>The picture is empty again.</summary>
+    Clear,
+    Guess,
+    /// <summary>Where everything is in a fast game, many times a second.</summary>
+    Frame,
+}
 
 public enum GamePhase
 {
@@ -70,4 +92,11 @@ public enum GameAction
     Start,
     /// <summary>Puts a piece on <see cref="GameActionMessage.Cell"/>.</summary>
     Place,
+    /// <summary>Adds a line through <see cref="GameActionMessage.Points"/> to the picture.</summary>
+    Draw,
+    /// <summary>Empties the picture.</summary>
+    Clear,
+    Guess,
+    /// <summary>Moves the sender's bat towards <see cref="GameActionMessage.Position"/>.</summary>
+    Bat,
 }

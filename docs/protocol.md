@@ -40,7 +40,7 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 | `record` | `on` | Kayda başladın ya da bitirdin; herkes görür. |
 | `allowRecording` | `id`, `allow` | `id` kaydında sesin olsun mu? İzin verene kadar olmaz. |
 | `openTable`, `closeTable` | `table` | Yakındaki oyun masasını izler ya da bırakır. `table`: haritadaki nesnenin sırası. |
-| `play` | `action`, `cell?` | Açık masada: `sit`, `standUp`, `start`, `place`. |
+| `play` | `action`, `cell?`, `text?`, `points?`, `color?`, `size?`, `position?` | Açık masada: `sit`, `standUp`, `start`, `place` (`cell`), `draw` (`points`, `color`, `size`), `clear`, `guess` (`text`), `bat` (`position`). |
 | `ping` | `id` | Bağlantıyı ölçer. Kişiyi etkin saymaz. |
 
 `facing`: `down`, `up`, `left`, `right`. `pose`: `idle`, `walk`, `sit`.
@@ -62,6 +62,7 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 | `caption` | `id`, `text`, `final` | Duyduğun birinin söylediği, yazıyla. |
 | `recordingAllowed` | `id`, `allow` | Kaydında bu kişinin sesi olabilir mi? |
 | `game` | `table`, `game` | Açık masadaki oyunun son hâli. |
+| `gameEvent` | `table`, `event` | Oyunda olan ve `game` içinde olmayan şeyler: `line`, `clear`, `guess`, `frame`. |
 | `gameClosed` | `table` | Masa artık açık değil (kapattın ya da uzaklaştın). |
 | `error` | `code` | `rate_limited`, `invalid_message`, `invalid_profile`, `message_too_long`, `player_offline`, `voice_unavailable`, `person_busy`, `call_declined`, `call_missed`, `not_allowed`. |
 | `pong` | `id`, `queued`, `server: {uptime, messagesIn, messagesOut, bytesIn, bytesOut}` | `ping` yanıtı. `queued`: bu istemciye gönderilmeyi bekleyen mesaj sayısı. `server`: sunucu açıldığından beri bütün istemcilerin toplamı; `uptime` saniyedir. |
