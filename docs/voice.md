@@ -13,6 +13,10 @@ sunucu yalnızca kimin kimi duyacağına karar verir. Ayarlar boşsa ses kapalı
 4. Konuşanın tarayıcısı LiveKit'e "sesimi yalnızca bu listedekilere ver" der. Listede olmayan birine ses hiç
    gönderilmez; değiştirilmiş bir istemci de onu dinleyemez.
 
+Ekran paylaşımı da aynı bağlantıyı ve aynı listeyi kullanır: ekranını yalnızca seni duyabilenler görebilir.
+Görüntü, biri "İzle" deyince indirilmeye başlar; kimse izlemiyorsa paylaşan da göndermez.
+Kamera da böyledir, ama yakındakilerin kameraları kendiliğinden, küçük resimler olarak görünür.
+
 ## Açmak
 
 **Deneme için LiveKit Cloud:** [cloud.livekit.io](https://cloud.livekit.io) üzerinde ücretsiz bir proje aç ve
