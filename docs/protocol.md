@@ -41,7 +41,7 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 | `lockRoom` | `on` | İçinde bulunduğun özel odayı kilitler ya da açar. |
 | `knock` | `room?`, `bubble?` | Kilitli odaya (bölge kimliği) ya da balona girmek ister; ikisinden biri. |
 | `letIn` | `id`, `allow` | Kapıyı çalan kişiye cevap. |
-| `hand` | `on` | El kaldırır ya da indirir. |
+| `raiseHand` | `on` | El kaldırır ya da indirir. |
 | `lab` | `feature`, `on` | Yalnızca yöneticiler: denenen bir özelliği herkes için açar ya da kapatır. Adları: `whisper`, `shout`, `roomVoice`, `officeVoice`, `channels`, `groupCalls`, `bubbles`, `knocking`, `stage`, `raiseHand`. |
 | `moderate` | `id`, `action` | Yalnızca yöneticiler: `mute`, `unmute`, `remove`. |
 | `caption` | `text`, `final` | Söylediğinin yazıya dökülmüş hâli. `final` olana kadar her yenisi öncekinin yerine geçer. |
@@ -49,6 +49,7 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 | `allowRecording` | `id`, `allow` | `id` kaydında sesin olsun mu? İzin verene kadar olmaz. |
 | `openTable`, `closeTable` | `table` | Yakındaki oyun masasını izler ya da bırakır. `table`: haritadaki nesnenin sırası. |
 | `play` | `action`, `cell?`, `text?`, `points?`, `color?`, `size?`, `position?` | Açık masada: `sit`, `standUp`, `start`, `place` (`cell`), `draw` (`points`, `color`, `size`), `clear`, `guess` (`text`), `bat` (`position`). |
+| `hand` | `hand` | Taş kağıt makas: `rock`, `paper`, `scissors`. Yakındaki tura katılır; yoksa etraftakilerle yeni bir tur başlatır. İlk seçim geçerlidir. |
 | `ping` | `id` | Bağlantıyı ölçer. Kişiyi etkin saymaz. |
 
 `facing`: `down`, `up`, `left`, `right`. `pose`: `idle`, `walk`, `sit`.
@@ -76,7 +77,10 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 | `game` | `table`, `game` | Açık masadaki oyunun son hâli. |
 | `gameEvent` | `table`, `event` | Oyunda olan ve `game` içinde olmayan şeyler: `line`, `clear`, `guess`, `frame`. |
 | `gameClosed` | `table` | Masa artık açık değil (kapattın ya da uzaklaştın). |
-| `error` | `code` | `rate_limited`, `invalid_message`, `invalid_profile`, `message_too_long`, `player_offline`, `voice_unavailable`, `person_busy`, `call_declined`, `call_missed`, `not_allowed`. |
+| `handRound` | `by`, `chosen: [id]`, `secondsLeft` | `by` kişisinin başlattığı, katılabileceğin taş kağıt makas turu. Biri seçim yaptıkça yeniden gelir; ne seçtiği gizli kalır. |
+| `handRoundClosed` | | Turdan uzaklaştın ya da tur sonuçsuz bitti. |
+| `handResult` | `by`, `hands: [{id, hand, outcome}]` | Tur bitti. `outcome`: `win`, `lose`, `draw`. Oyuncuların yakınındaki herkese gider. |
+| `error` | `code` | `rate_limited`, `invalid_message`, `invalid_profile`, `message_too_long`, `player_offline`, `voice_unavailable`, `person_busy`, `call_declined`, `call_missed`, `nobody_near`, `nobody_played`, `not_allowed`. |
 | `pong` | `id`, `queued`, `server: {uptime, messagesIn, messagesOut, bytesIn, bytesOut}` | `ping` yanıtı. `queued`: bu istemciye gönderilmeyi bekleyen mesaj sayısı. `server`: sunucu açıldığından beri bütün istemcilerin toplamı; `uptime` saniyedir. |
 
 ### Kapanış kodları
@@ -97,3 +101,10 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 - **Ses** aynı kurala uyar ve uzaklaştıkça kısılır. Yalnızca sesli sohbete katılanlar duyar ve duyulur. Ayrıntılar: [voice.md](voice.md).
 - **`office`**: çevrimiçi herkes. Yalnızca bu mesajlar veritabanına yazılır.
 - **`whisper`**: yalnızca alıcı ve gönderen.
+
+## Taş kağıt makas
+
+Masası yoktur; ofisin her yerinde oynanır. Bir tur, başlatanın yakınındaki (yukarıdaki kurala göre) herkese
+sorulur; meşgul olanlara sorulmaz ama isterlerse katılabilirler. Tur, sorulan müsait herkes seçince ya da 10 saniye
+dolunca biter. İkiden çok kişi de aynı anda oynar: ortada yalnızca iki çeşit el varsa güçlü eli seçen herkes
+kazanır; tek çeşit ya da üç çeşit varsa berabere biter.

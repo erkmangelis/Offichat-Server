@@ -29,6 +29,9 @@ public sealed class OfficeOptions
     /// <summary>An unanswered call rings this long, and so does a knock on a door.</summary>
     public TimeSpan RingFor { get; set; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>How long people have to choose in rock paper scissors.</summary>
+    public TimeSpan HandRoundFor { get; set; } = TimeSpan.FromSeconds(10);
+
     /// <summary>Someone whom an admin removed can't come back for this long.</summary>
     public TimeSpan RemovedFor { get; set; } = TimeSpan.FromMinutes(10);
 
