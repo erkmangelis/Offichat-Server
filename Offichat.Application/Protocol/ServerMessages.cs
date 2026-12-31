@@ -17,6 +17,8 @@ namespace Offichat.Application.Protocol;
 [JsonDerivedType(typeof(VoicePassMessage), "voicePass")]
 [JsonDerivedType(typeof(HearingMessage), "hearing")]
 [JsonDerivedType(typeof(CallMessage), "call")]
+[JsonDerivedType(typeof(CaptionMessage), "caption")]
+[JsonDerivedType(typeof(RecordingAllowedMessage), "recordingAllowed")]
 [JsonDerivedType(typeof(ErrorMessage), "error")]
 [JsonDerivedType(typeof(PongMessage), "pong")]
 public abstract record ServerMessage;
@@ -36,6 +38,7 @@ public sealed record PlayerState(
     VoiceState Voice,
     bool InCall,
     bool Announcing,
+    bool Recording,
     bool Muted,
     bool Admin);
 
@@ -97,6 +100,12 @@ public sealed record HeardPerson(int Id, float Volume, float Pan);
 
 /// <summary>Where the receiver's call with that person stands.</summary>
 public sealed record CallMessage(CallState State, int With) : ServerMessage;
+
+/// <summary>What someone whom the receiver hears is saying.</summary>
+public sealed record CaptionMessage(int Id, string Text, bool Final) : ServerMessage;
+
+/// <summary>Tells a recorder whether they may keep that person's voice.</summary>
+public sealed record RecordingAllowedMessage(int Id, bool Allow) : ServerMessage;
 
 /// <summary>A code that the client translates. The connection stays open unless the socket closes.</summary>
 public sealed record ErrorMessage(string Code) : ServerMessage;

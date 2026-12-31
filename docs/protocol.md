@@ -36,6 +36,9 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 | `hangUp` | | Aramayı bitirir; henüz açılmamış olanı da. |
 | `announce` | `on` | Yalnızca yöneticiler: açıkken sesli sohbetteki herkes duyar. |
 | `moderate` | `id`, `action` | Yalnızca yöneticiler: `mute`, `unmute`, `remove`. |
+| `caption` | `text`, `final` | Söylediğinin yazıya dökülmüş hâli. `final` olana kadar her yenisi öncekinin yerine geçer. |
+| `record` | `on` | Kayda başladın ya da bitirdin; herkes görür. |
+| `allowRecording` | `id`, `allow` | `id` kaydında sesin olsun mu? İzin verene kadar olmaz. |
 | `ping` | `id` | Bağlantıyı ölçer. Kişiyi etkin saymaz. |
 
 `facing`: `down`, `up`, `left`, `right`. `pose`: `idle`, `walk`, `sit`.
@@ -54,6 +57,8 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 | `voicePass` | `url`, `token`, `key` | Ses sunucusuna (LiveKit) giriş izni. `key`: istemcilerin sesi ve görüntüyü şifrelediği anahtar. |
 | `hearing` | `people: [{id, volume, pan}]`, `heardBy: [id]` | `people`: sesli sohbette duyabildiğin herkes; `heardBy`: seni duyabilenler. İstemci sesini yalnızca onlara verir. `volume` 0 ile 1 arasıdır; `pan` -1 (solunda) ile 1 (sağında) arasıdır. Önceki listelerin yerine geçer. |
 | `call` | `state`, `with` | `with` ile aramanın durumu: `calling` (aradın), `ringing` (seni arıyor), `active`, `ended`. |
+| `caption` | `id`, `text`, `final` | Duyduğun birinin söylediği, yazıyla. |
+| `recordingAllowed` | `id`, `allow` | Kaydında bu kişinin sesi olabilir mi? |
 | `error` | `code` | `rate_limited`, `invalid_message`, `invalid_profile`, `message_too_long`, `player_offline`, `voice_unavailable`, `person_busy`, `call_declined`, `call_missed`, `not_allowed`. |
 | `pong` | `id`, `queued`, `server: {uptime, messagesIn, messagesOut, bytesIn, bytesOut}` | `ping` yanıtı. `queued`: bu istemciye gönderilmeyi bekleyen mesaj sayısı. `server`: sunucu açıldığından beri bütün istemcilerin toplamı; `uptime` saniyedir. |
 

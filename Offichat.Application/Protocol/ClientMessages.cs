@@ -17,6 +17,9 @@ namespace Offichat.Application.Protocol;
 [JsonDerivedType(typeof(HangUpMessage), "hangUp")]
 [JsonDerivedType(typeof(AnnounceMessage), "announce")]
 [JsonDerivedType(typeof(ModerateMessage), "moderate")]
+[JsonDerivedType(typeof(SendCaptionMessage), "caption")]
+[JsonDerivedType(typeof(RecordMessage), "record")]
+[JsonDerivedType(typeof(AllowRecordingMessage), "allowRecording")]
 [JsonDerivedType(typeof(PingMessage), "ping")]
 public abstract record ClientMessage;
 
@@ -53,6 +56,17 @@ public sealed record AnnounceMessage(bool On) : ClientMessage;
 
 /// <summary>Only for admins, and not about other admins.</summary>
 public sealed record ModerateMessage(int Id, ModerationAction Action) : ClientMessage;
+
+/// <summary>
+/// What the sender is saying, as text. Until <see cref="Final"/>, the next one replaces it.
+/// </summary>
+public sealed record SendCaptionMessage(string Text, bool Final) : ClientMessage;
+
+/// <summary>The sender's client starts or stops recording. Everyone sees it.</summary>
+public sealed record RecordMessage(bool On) : ClientMessage;
+
+/// <summary>Whether that recorder may keep the sender's voice. Nobody is recorded before they allow it.</summary>
+public sealed record AllowRecordingMessage(int Id, bool Allow) : ClientMessage;
 
 /// <summary>Asks for a <see cref="PongMessage"/> with the same id, to measure the connection.</summary>
 public sealed record PingMessage(int Id) : ClientMessage;

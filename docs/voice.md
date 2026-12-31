@@ -38,6 +38,14 @@ bir anahtar üretilir. Şifrelemeyi desteklemeyen çok eski tarayıcılar sesli 
 
 Yöneticileri `.env` dosyasında kullanıcı adlarıyla belirle ve sunucuyu yeniden başlat: `ADMINS=ayse,mehmet`
 
+## Altyazı ve kayıt
+
+- **Altyazı:** İsteyen, söylediklerini yazıya döktürebilir; onu duyanlar altyazıyı görür. Yazıya dökmeyi konuşanın
+  tarayıcısı yapar ve bunun için sesi tarayıcının üreticisine (Chrome'da Google'a, Safari'de Apple'a) gönderebilir. Bu
+  yüzden kapalı başlar. Altyazılar saklanmaz.
+- **Kayıt:** Ses, kaydedenin tarayıcısında kaydedilir ve onun bilgisayarına iner; sunucuya hiçbir şey yazılmaz. Kayıt
+  sürerken herkes bunu görür ve izin vermeyenin sesi kayda girmez. İzin her an geri alınabilir.
+
 ## Açmak
 
 **Deneme için LiveKit Cloud:** [cloud.livekit.io](https://cloud.livekit.io) üzerinde ücretsiz bir proje aç ve

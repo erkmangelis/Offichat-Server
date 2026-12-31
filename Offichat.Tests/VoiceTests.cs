@@ -288,6 +288,41 @@ public class VoiceTests(ServerFixture server) : IClassFixture<ServerFixture>
     }
 
     [Fact]
+    public void Captions_go_to_those_who_hear_the_speaker()
+    {
+        var world = NewWorld(new FakePasses());
+        var ali = Join(world, 1, VoiceState.Live);
+        var near = Join(world, 2, VoiceState.Muted);
+        var far = Join(world, 3, VoiceState.Muted, 12);
+        var notInVoice = Join(world, 4);
+
+        world.Caption(1, ali, new SendCaptionMessage(" Good morning ", true));
+        world.Caption(4, notInVoice, new SendCaptionMessage("Hello", true));
+
+        Assert.Equal(new CaptionMessage(1, "Good morning", true), Assert.Single(near.All<CaptionMessage>()));
+        Assert.All([ali, far, notInVoice], link => Assert.Empty(link.All<CaptionMessage>()));
+    }
+
+    [Fact]
+    public void A_recording_is_seen_by_all_and_asks_each_person()
+    {
+        var world = NewWorld(new FakePasses());
+        var ali = Join(world, 1, VoiceState.Live);
+        var veli = Join(world, 2, VoiceState.Live);
+
+        world.AllowRecording(2, veli, 1, true); // Nothing is recorded yet, so this must not count later.
+        world.Record(1, ali, true);
+        Assert.True(veli.All<PlayerUpdatedMessage>().Last().Player.Recording);
+        Assert.Empty(ali.All<RecordingAllowedMessage>());
+        world.AllowRecording(2, veli, 1, true);
+        world.AllowRecording(2, veli, 1, false);
+        Assert.Equal([true, false], ali.All<RecordingAllowedMessage>().Select(m => m.Allow));
+
+        world.SetVoice(1, ali, VoiceState.Off);
+        Assert.False(veli.All<PlayerUpdatedMessage>().Last().Player.Recording);
+    }
+
+    [Fact]
     public void An_admin_can_mute_someone_even_after_they_come_back()
     {
         var world = NewWorld(new FakePasses());
