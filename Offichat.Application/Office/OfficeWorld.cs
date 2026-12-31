@@ -588,9 +588,9 @@ public sealed partial class OfficeWorld(
         return map.CenterOf(map.Spawns[_nextSpawn++ % map.Spawns.Count]);
     }
 
-    private TokenBucket NewMoveBudget()
+    private TokenBucket NewMoveBudget(float factor = 1)
     {
-        var pixelsPerSecond = options.WalkSpeed * SpeedTolerance;
+        var pixelsPerSecond = options.WalkSpeed * SpeedTolerance * factor;
         return new TokenBucket(pixelsPerSecond, pixelsPerSecond, time);
     }
 
@@ -647,6 +647,8 @@ public sealed partial class OfficeWorld(
         public long RingingSince { get; set; }
         /// <summary>The game that they are looking at.</summary>
         public GameTable? Table { get; set; }
+        /// <summary>In a game of tag.</summary>
+        public bool IsIt { get; set; }
         public bool IsAdmin { get; init; }
         public bool IsAnnouncing { get; set; }
         public bool IsRecording { get; set; }
@@ -654,7 +656,7 @@ public sealed partial class OfficeWorld(
         public bool IsMuted { get; set; }
         public bool Moved { get; set; }
         public long LastActive { get; set; } = now;
-        public TokenBucket MoveBudget { get; } = moveBudget;
+        public TokenBucket MoveBudget { get; set; } = moveBudget;
 
         public void LeaveVoice()
         {
@@ -667,6 +669,6 @@ public sealed partial class OfficeWorld(
         public PlayerState State => new(
             Profile.PlayerId, Profile.DisplayName, Profile.JobTitle, Profile.StatusMessage,
             Profile.Appearance, Presence, X, Y, Facing, Pose, Voice,
-            Call == CallState.Active, IsAnnouncing, IsRecording, IsMuted, IsAdmin);
+            Call == CallState.Active, IsAnnouncing, IsRecording, IsMuted, IsAdmin, IsIt);
     }
 }

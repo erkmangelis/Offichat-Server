@@ -58,7 +58,11 @@
     "waterCooler": {"width": 1, "height": 1, "solid": true, "seat": false},
     "rug": {"width": 6, "height": 5, "solid": false, "seat": false},
     "ticTacToeTable": {"width": 2, "height": 1, "solid": true, "seat": false, "game": "ticTacToe"},
-    "connectFourTable": {"width": 2, "height": 1, "solid": true, "seat": false, "game": "connectFour"}
+    "connectFourTable": {"width": 2, "height": 1, "solid": true, "seat": false, "game": "connectFour"},
+    "pongTable": {"width": 2, "height": 1, "solid": true, "seat": false, "game": "pong"},
+    "drawingBoard": {"width": 3, "height": 1, "solid": true, "seat": false, "game": "drawing"},
+    "tagFlag": {"width": 1, "height": 1, "solid": true, "seat": false, "game": "tag"},
+    "arcade": {"width": 1, "height": 1, "solid": true, "seat": false, "game": "web2048"}
   },
   "objects": [
     {"type": "meetingTable", "x": 4, "y": 4, "facing": "down"},
@@ -151,7 +155,11 @@
     {"type": "chair", "x": 33, "y": 12, "facing": "left"},
     {"type": "connectFourTable", "x": 37, "y": 12, "facing": "down"},
     {"type": "chair", "x": 36, "y": 12, "facing": "right"},
-    {"type": "chair", "x": 39, "y": 12, "facing": "left"}
+    {"type": "chair", "x": 39, "y": 12, "facing": "left"},
+    {"type": "pongTable", "x": 31, "y": 16, "facing": "down"},
+    {"type": "drawingBoard", "x": 36, "y": 16, "facing": "down"},
+    {"type": "tagFlag", "x": 34, "y": 14, "facing": "down"},
+    {"type": "arcade", "x": 42, "y": 14, "facing": "down"}
   ],
   "spawns": [
     {"x": 20, "y": 25},
