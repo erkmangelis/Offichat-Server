@@ -22,6 +22,9 @@ namespace Offichat.Application.Protocol;
 [JsonDerivedType(typeof(GameMessage), "game")]
 [JsonDerivedType(typeof(GameEventMessage), "gameEvent")]
 [JsonDerivedType(typeof(GameClosedMessage), "gameClosed")]
+[JsonDerivedType(typeof(HandRoundMessage), "handRound")]
+[JsonDerivedType(typeof(HandRoundClosedMessage), "handRoundClosed")]
+[JsonDerivedType(typeof(HandResultMessage), "handResult")]
 [JsonDerivedType(typeof(ErrorMessage), "error")]
 [JsonDerivedType(typeof(PongMessage), "pong")]
 public abstract record ServerMessage;
@@ -158,6 +161,20 @@ public sealed record GameView(
     public int? SecondsLeft { get; init; }
 }
 
+/// <summary>
+/// A round of rock paper scissors that the receiver can join or is in, each time someone chose. What they chose
+/// stays secret until the <see cref="HandResultMessage"/>. <see cref="By"/> is who started it.
+/// </summary>
+public sealed record HandRoundMessage(int By, IReadOnlyList<int> Chosen, float SecondsLeft) : ServerMessage;
+
+/// <summary>The receiver walked away from the round, or it ended without a result.</summary>
+public sealed record HandRoundClosedMessage : ServerMessage;
+
+/// <summary>Also sent to people near the players who didn't take part.</summary>
+public sealed record HandResultMessage(int By, IReadOnlyList<ShownHand> Hands) : ServerMessage;
+
+public sealed record ShownHand(int Id, Hand Hand, HandOutcome Outcome);
+
 /// <summary>A code that the client translates. The connection stays open unless the socket closes.</summary>
 public sealed record ErrorMessage(string Code) : ServerMessage;
 
@@ -180,6 +197,8 @@ public static class ErrorCodes
     public const string PersonBusy = "person_busy";
     public const string CallDeclined = "call_declined";
     public const string CallMissed = "call_missed";
+    public const string NobodyNear = "nobody_near";
+    public const string NobodyPlayed = "nobody_played";
     public const string NotAllowed = "not_allowed";
 }
 

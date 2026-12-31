@@ -76,6 +76,11 @@ public enum GameEventKind
     Frame,
 }
 
+/// <summary>In rock paper scissors.</summary>
+public enum Hand { Rock, Paper, Scissors }
+
+public enum HandOutcome { Win, Lose, Draw }
+
 public enum GamePhase
 {
     /// <summary>For enough people, or for somebody to start.</summary>
