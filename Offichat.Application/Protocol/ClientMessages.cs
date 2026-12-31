@@ -23,6 +23,7 @@ namespace Offichat.Application.Protocol;
 [JsonDerivedType(typeof(OpenTableMessage), "openTable")]
 [JsonDerivedType(typeof(CloseTableMessage), "closeTable")]
 [JsonDerivedType(typeof(GameActionMessage), "play")]
+[JsonDerivedType(typeof(ShowHandMessage), "hand")]
 [JsonDerivedType(typeof(PingMessage), "ping")]
 public abstract record ClientMessage;
 
@@ -85,6 +86,11 @@ public sealed record GameActionMessage(
     int? Color = null,
     int? Size = null,
     float? Position = null) : ClientMessage;
+
+/// <summary>
+/// Rock paper scissors: joins the round nearby, or starts one with the people around. The first hand counts.
+/// </summary>
+public sealed record ShowHandMessage(Hand Hand) : ClientMessage;
 
 /// <summary>Asks for a <see cref="PongMessage"/> with the same id, to measure the connection.</summary>
 public sealed record PingMessage(int Id) : ClientMessage;

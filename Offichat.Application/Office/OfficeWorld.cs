@@ -50,6 +50,7 @@ public sealed partial class OfficeWorld(
                 occupant.Link.Close(CloseCodes.SignedInElsewhere);
                 EndCall(occupant);
                 CloseTable(occupant);
+                LeaveRound(occupant);
                 occupant.Link = link;
                 occupant.Profile = profile;
                 occupant.LeaveVoice();
@@ -145,6 +146,7 @@ public sealed partial class OfficeWorld(
                 CloseTablesLeftBehind();
             }
             StopRinging();
+            UpdateRounds();
             if (_hearingMayHaveChanged)
                 SendHearing();
         }
@@ -558,6 +560,7 @@ public sealed partial class OfficeWorld(
         var playerId = occupant.Profile.PlayerId;
         EndCall(occupant);
         CloseTable(occupant);
+        LeaveRound(occupant);
         _occupants.Remove(playerId);
         _lastPositions[playerId] = (occupant.X, occupant.Y);
         _hearingMayHaveChanged = true;
@@ -647,6 +650,8 @@ public sealed partial class OfficeWorld(
         public long RingingSince { get; set; }
         /// <summary>The game that they are looking at.</summary>
         public GameTable? Table { get; set; }
+        /// <summary>The round of rock paper scissors that they are asked for or take part in.</summary>
+        public HandRound? Round { get; set; }
         /// <summary>In a game of tag.</summary>
         public bool IsIt { get; set; }
         public bool IsAdmin { get; init; }

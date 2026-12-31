@@ -133,7 +133,7 @@ public sealed class ClientHandler(
 
             case SendChatMessage or SendEmoteMessage or SetPresenceMessage or SetVoiceMessage
                 or UpdateProfileMessage or StartCallMessage or AnnounceMessage or ModerateMessage
-                or RecordMessage or AllowRecordingMessage
+                or RecordMessage or AllowRecordingMessage or ShowHandMessage
                 when !limits.Social.TryTake():
                 SendError(connection, ErrorCodes.RateLimited);
                 break;
@@ -181,6 +181,10 @@ public sealed class ClientHandler(
 
             case GameActionMessage action:
                 world.PlayGame(playerId, connection, action);
+                break;
+
+            case ShowHandMessage show:
+                world.ShowHand(playerId, connection, show.Hand);
                 break;
 
             case HangUpMessage:
