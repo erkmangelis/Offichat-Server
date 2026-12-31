@@ -125,8 +125,15 @@ public sealed class ClientHandler(
                 connection.Send(ProtocolJson.Serialize(new PongMessage(ping.Id, connection.Queued, traffic.Read())));
                 break;
 
+            // Unfinished sentences come often, and losing one doesn't matter.
+            case SendCaptionMessage caption:
+                if (limits.Captions.TryTake())
+                    world.Caption(playerId, connection, caption);
+                break;
+
             case SendChatMessage or SendEmoteMessage or SetPresenceMessage or SetVoiceMessage
                 or UpdateProfileMessage or StartCallMessage or AnnounceMessage or ModerateMessage
+                or RecordMessage or AllowRecordingMessage
                 when !limits.Social.TryTake():
                 SendError(connection, ErrorCodes.RateLimited);
                 break;
@@ -154,6 +161,14 @@ public sealed class ClientHandler(
 
             case AnswerCallMessage answer:
                 world.AnswerCall(playerId, connection, answer.Accept);
+                break;
+
+            case RecordMessage record:
+                world.Record(playerId, connection, record.On);
+                break;
+
+            case AllowRecordingMessage allow:
+                world.AllowRecording(playerId, connection, allow.Id, allow.Allow);
                 break;
 
             case HangUpMessage:
@@ -223,6 +238,8 @@ public sealed class ClientHandler(
     {
         /// <summary>A walking client sends about ten messages a second.</summary>
         public TokenBucket All { get; } = new(capacity: 60, refillPerSecond: 30, time);
+
+        public TokenBucket Captions { get; } = new(capacity: 10, refillPerSecond: 4, time);
 
         /// <summary>Things that people see or that touch the database.</summary>
         public TokenBucket Social { get; } = new(capacity: 8, refillPerSecond: 1.5, time);

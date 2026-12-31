@@ -337,6 +337,54 @@ public sealed class OfficeWorld(
         }
     }
 
+    /// <summary>Goes to the people who hear the speaker, and is never stored.</summary>
+    public void Caption(int playerId, IClientLink link, SendCaptionMessage caption)
+    {
+        var text = AccountRules.CleanText(caption.Text);
+        lock (_lock)
+        {
+            if (!TryGet(playerId, link, out var speaker)
+                || speaker.Voice == VoiceState.Off
+                || text.Length == 0
+                || text.Length > options.ChatMaxLength)
+                return;
+            Touch(speaker);
+            var bytes = ProtocolJson.Serialize(new CaptionMessage(playerId, text, caption.Final));
+            foreach (var listener in _occupants.Values)
+            {
+                if (listener.Voice != VoiceState.Off && HearsVoice(speaker, listener))
+                    listener.Link.Send(bytes);
+            }
+        }
+    }
+
+    public void Record(int playerId, IClientLink link, bool on)
+    {
+        lock (_lock)
+        {
+            if (!TryGet(playerId, link, out var occupant)
+                || occupant.IsRecording == on
+                || occupant.Voice == VoiceState.Off)
+                return;
+            Touch(occupant);
+            occupant.IsRecording = on;
+            Broadcast(new PlayerUpdatedMessage(occupant.State));
+        }
+    }
+
+    public void AllowRecording(int playerId, IClientLink link, int recorder, bool allow)
+    {
+        lock (_lock)
+        {
+            if (!TryGet(playerId, link, out var occupant)
+                || !_occupants.TryGetValue(recorder, out var receiver)
+                || !receiver.IsRecording)
+                return;
+            Touch(occupant);
+            Send(receiver, new RecordingAllowedMessage(playerId, allow));
+        }
+    }
+
     public void Moderate(int playerId, IClientLink link, int target, ModerationAction action)
     {
         lock (_lock)
@@ -596,6 +644,7 @@ public sealed class OfficeWorld(
         public long RingingSince { get; set; }
         public bool IsAdmin { get; init; }
         public bool IsAnnouncing { get; set; }
+        public bool IsRecording { get; set; }
         /// <summary>By an admin.</summary>
         public bool IsMuted { get; set; }
         public bool Moved { get; set; }
@@ -607,11 +656,12 @@ public sealed class OfficeWorld(
             Voice = VoiceState.Off;
             LastHearing = null;
             IsAnnouncing = false;
+            IsRecording = false;
         }
 
         public PlayerState State => new(
             Profile.PlayerId, Profile.DisplayName, Profile.JobTitle, Profile.StatusMessage,
             Profile.Appearance, Presence, X, Y, Facing, Pose, Voice,
-            Call == CallState.Active, IsAnnouncing, IsMuted, IsAdmin);
+            Call == CallState.Active, IsAnnouncing, IsRecording, IsMuted, IsAdmin);
     }
 }
