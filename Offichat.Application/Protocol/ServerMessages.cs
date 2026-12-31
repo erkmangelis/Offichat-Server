@@ -77,8 +77,11 @@ public sealed record PlayerUpdatedMessage(PlayerState Player) : ServerMessage;
 
 public sealed record EmoteMessage(int Id, EmoteKind Emote) : ServerMessage;
 
-/// <summary>Lets one person into the media server, which carries the sound itself.</summary>
-public sealed record VoicePassMessage(string Url, string Token) : ServerMessage;
+/// <summary>
+/// Lets one person into the media server, which carries the sound itself. The clients encrypt everything
+/// with <see cref="Key"/>, which the media server doesn't get.
+/// </summary>
+public sealed record VoicePassMessage(string Url, string Token, string Key) : ServerMessage;
 
 /// <summary>
 /// Everyone in voice whom the receiver may hear, and the ids of those who may hear the receiver. These are

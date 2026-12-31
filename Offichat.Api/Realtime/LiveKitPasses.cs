@@ -48,6 +48,9 @@ public sealed class LiveKitPasses(VoiceOptions options, TimeProvider time) : IVo
 
     private static readonly string[] AllowedSources = ["microphone", "camera", "screen_share", "screen_share_audio"];
 
+    // A new one each time this server starts. Everyone gets a new pass then anyway.
+    private readonly string _key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+
     public VoicePassMessage Create(int playerId)
     {
         var now = time.GetUtcNow();
@@ -70,7 +73,7 @@ public sealed class LiveKitPasses(VoiceOptions options, TimeProvider time) : IVo
         });
         var signature = HMACSHA256.HashData(
             Encoding.UTF8.GetBytes(options.ApiSecret), Encoding.ASCII.GetBytes($"{header}.{claims}"));
-        return new VoicePassMessage(options.Url, $"{header}.{claims}.{Base64Url.EncodeToString(signature)}");
+        return new VoicePassMessage(options.Url, $"{header}.{claims}.{Base64Url.EncodeToString(signature)}", _key);
     }
 
     private static string Encode<T>(T value) => Base64Url.EncodeToString(JsonSerializer.SerializeToUtf8Bytes(value));

@@ -51,7 +51,7 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 | `correct` | `x`, `y` | Hareket reddedildi; istemci bu konuma dönmeli. |
 | `chat` | `from`, `name`, `scope`, `text`, `at`, `to?` | Gönderen de kendi mesajını buradan alır. |
 | `emote` | `id`, `emote` | |
-| `voicePass` | `url`, `token` | Ses sunucusuna (LiveKit) giriş izni. |
+| `voicePass` | `url`, `token`, `key` | Ses sunucusuna (LiveKit) giriş izni. `key`: istemcilerin sesi ve görüntüyü şifrelediği anahtar. |
 | `hearing` | `people: [{id, volume, pan}]`, `heardBy: [id]` | `people`: sesli sohbette duyabildiğin herkes; `heardBy`: seni duyabilenler. İstemci sesini yalnızca onlara verir. `volume` 0 ile 1 arasıdır; `pan` -1 (solunda) ile 1 (sağında) arasıdır. Önceki listelerin yerine geçer. |
 | `call` | `state`, `with` | `with` ile aramanın durumu: `calling` (aradın), `ringing` (seni arıyor), `active`, `ended`. |
 | `error` | `code` | `rate_limited`, `invalid_message`, `invalid_profile`, `message_too_long`, `player_offline`, `voice_unavailable`, `person_busy`, `call_declined`, `call_missed`, `not_allowed`. |
