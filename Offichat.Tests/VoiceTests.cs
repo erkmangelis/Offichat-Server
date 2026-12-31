@@ -213,7 +213,9 @@ public class VoiceTests(ServerFixture server) : IClassFixture<ServerFixture>
         var grant = claims.GetProperty("video");
         Assert.Equal("offichat", grant.GetProperty("room").GetString());
         Assert.False(grant.GetProperty("canPublishData").GetBoolean());
-        Assert.Equal("microphone", Assert.Single(grant.GetProperty("canPublishSources").EnumerateArray()).GetString());
+        Assert.Equal(
+            ["microphone", "screen_share"],
+            grant.GetProperty("canPublishSources").EnumerateArray().Select(source => source.GetString()));
     }
 
     [Theory]
