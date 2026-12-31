@@ -15,7 +15,11 @@ sunucu yalnızca kimin kimi duyacağına karar verir. Ayarlar boşsa ses kapalı
 
 Ekran paylaşımı da aynı bağlantıyı ve aynı listeyi kullanır: ekranını yalnızca seni duyabilenler görebilir.
 Görüntü, biri "İzle" deyince indirilmeye başlar; kimse izlemiyorsa paylaşan da göndermez.
-Kamera da böyledir, ama yakındakilerin kameraları kendiliğinden, küçük resimler olarak görünür.
+Ekranla birlikte sesi de paylaşılabilir (Chrome ve Edge'de; bütün bilgisayarın sesi yalnızca Windows'ta); ses de
+yalnızca izleyenlere gider. Aynı yerde en fazla üç kişi ekranını paylaşabilir.
+Kamera da böyledir, ama yakındakilerin kameraları kendiliğinden görünür: açık alanda kişinin başının üstünde, özel
+odalarda ekranın üst kısmında. Arka plan istenirse kişinin kendi bilgisayarında, görüntü yola çıkmadan
+bulanıklaştırılır.
 
 ## Açmak
 
