@@ -1,0 +1,260 @@
+using System.Buffers.Text;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Offichat.Api.Realtime;
+using Offichat.Application.Accounts;
+using Offichat.Application.Office;
+using Offichat.Application.Protocol;
+
+namespace Offichat.Tests;
+
+public class VoiceTests(ServerFixture server) : IClassFixture<ServerFixture>
+{
+    // Tiles are 16 pixels. The room on the right is private; its door is at 9,2.
+    private static readonly OfficeMap Map = new(
+        "Test", 16,
+        [
+            "##############",
+            "#........#...#",
+            "#............#",
+            "##############",
+        ],
+        [new Zone("room", "Room", 10, 1, 3, 2, Private: true)],
+        new Dictionary<string, ObjectType>(),
+        [],
+        [new TilePoint(1, 2)]);
+
+    private readonly FakeTime _time = new();
+    private readonly Dictionary<int, int> _tileOf = [];
+
+    private sealed class FakePasses : IVoicePasses
+    {
+        public VoicePassMessage Create(int playerId) => new("ws://media", $"pass {playerId}");
+    }
+
+    private OfficeWorld NewWorld(IVoicePasses? passes = null) =>
+        new(Map, new OfficeOptions { NearbyRadius = 96 }, _time, passes);
+
+    private FakeLink Join(OfficeWorld world, int id, VoiceState voice = VoiceState.Off, int tile = 1)
+    {
+        var link = new FakeLink();
+        world.Join(new Profile(id, "Someone", "", "", Appearance.DefaultFor(id)), link, []);
+        _tileOf[id] = 1;
+        world.SetVoice(id, link, voice);
+        WalkTo(world, id, link, tile);
+        return link;
+    }
+
+    private void WalkTo(OfficeWorld world, int id, FakeLink link, int tile)
+    {
+        while (_tileOf[id] != tile)
+        {
+            _tileOf[id] += Math.Sign(tile - _tileOf[id]);
+            _time.Advance(TimeSpan.FromSeconds(0.5));
+            world.Move(id, link, new MoveMessage((_tileOf[id] + 0.5f) * 16, 2.5f * 16, Facing.Right, Pose.Walk));
+        }
+        Assert.Empty(link.All<CorrectMessage>());
+        world.FlushMoves();
+    }
+
+    private static IReadOnlyList<HeardPerson> Heard(FakeLink link) => link.All<HearingMessage>().Last().People;
+
+    [Fact]
+    public void Joining_voice_gives_one_pass_and_tells_everyone()
+    {
+        var world = NewWorld(new FakePasses());
+        var ali = Join(world, 1);
+        var veli = Join(world, 2);
+
+        world.SetVoice(1, ali, VoiceState.Muted);
+        world.SetVoice(1, ali, VoiceState.Live);
+
+        Assert.Equal("pass 1", Assert.Single(ali.All<VoicePassMessage>()).Token);
+        Assert.Empty(veli.All<VoicePassMessage>());
+        Assert.Equal([VoiceState.Muted, VoiceState.Live], veli.All<PlayerUpdatedMessage>().Select(m => m.Player.Voice));
+        Assert.True(Assert.Single(ali.All<WelcomeMessage>()).Voice);
+    }
+
+    [Fact]
+    public void A_server_without_voice_says_so()
+    {
+        var world = NewWorld();
+        var link = Join(world, 1);
+        world.SetVoice(1, link, VoiceState.Live);
+
+        Assert.False(Assert.Single(link.All<WelcomeMessage>()).Voice);
+        Assert.All(link.All<ErrorMessage>(), e => Assert.Equal(ErrorCodes.VoiceUnavailable, e.Code));
+        Assert.Empty(link.All<PlayerUpdatedMessage>());
+    }
+
+    [Theory]
+    [InlineData(1, 1f)] // On the same tile.
+    [InlineData(3, 1f)] // A third of the way.
+    [InlineData(4, 0.8f)]
+    [InlineData(7, 0.1f)] // Where nearby chat ends.
+    public void Voices_fade_with_distance(int tile, float volume)
+    {
+        var world = NewWorld(new FakePasses());
+        var ali = Join(world, 1, VoiceState.Live);
+        var veli = Join(world, 2, VoiceState.Muted, tile);
+
+        // The same both ways: Veli's list also tells his client who may have his sound.
+        Assert.Equal([new HeardPerson(2, volume)], Heard(ali));
+        Assert.Equal([new HeardPerson(1, volume)], Heard(veli));
+    }
+
+    [Fact]
+    public void Walking_away_ends_it_and_only_changes_are_sent()
+    {
+        var world = NewWorld(new FakePasses());
+        var ali = Join(world, 1, VoiceState.Live);
+        var veli = Join(world, 2, VoiceState.Live);
+        world.FlushMoves();
+        var before = ali.All<HearingMessage>().Count();
+
+        WalkTo(world, 2, veli, 2);
+        Assert.Equal(before, ali.All<HearingMessage>().Count());
+
+        WalkTo(world, 2, veli, 8);
+        Assert.Empty(Heard(ali));
+        Assert.Empty(Heard(veli));
+    }
+
+    [Fact]
+    public void A_private_room_is_heard_at_full_volume_inside_and_not_at_all_outside()
+    {
+        var world = NewWorld(new FakePasses());
+        var inside = Join(world, 1, VoiceState.Live, 10);
+        var alsoInside = Join(world, 2, VoiceState.Live, 12);
+        var atTheDoor = Join(world, 3, VoiceState.Live, 9);
+
+        Assert.Equal([new HeardPerson(2, 1)], Heard(inside));
+        Assert.Equal([new HeardPerson(1, 1)], Heard(alsoInside));
+        Assert.Empty(Heard(atTheDoor));
+    }
+
+    [Fact]
+    public void Only_people_in_voice_who_are_not_deafened_are_heard()
+    {
+        var world = NewWorld(new FakePasses());
+        var ali = Join(world, 1, VoiceState.Live);
+        Join(world, 2);
+        var deafened = Join(world, 3, VoiceState.Deafened);
+        world.FlushMoves();
+
+        Assert.Empty(Heard(ali));
+        Assert.Empty(Heard(deafened));
+
+        world.SetVoice(3, deafened, VoiceState.Muted);
+        world.FlushMoves();
+        Assert.Equal(3, Assert.Single(Heard(ali)).Id);
+    }
+
+    [Fact]
+    public void Leaving_voice_or_the_office_or_changing_device_ends_it()
+    {
+        var world = NewWorld(new FakePasses());
+        var ali = Join(world, 1, VoiceState.Live);
+        var veli = Join(world, 2, VoiceState.Live);
+        world.FlushMoves();
+        Assert.Single(Heard(ali));
+
+        world.SetVoice(2, veli, VoiceState.Off);
+        world.FlushMoves();
+        Assert.Empty(Heard(ali));
+
+        world.SetVoice(2, veli, VoiceState.Live);
+        world.FlushMoves();
+        Assert.Equal(2, veli.All<VoicePassMessage>().Count());
+        Assert.Single(Heard(veli));
+
+        var phone = Join(world, 2);
+        world.FlushMoves();
+        Assert.Empty(Heard(ali));
+        Assert.Equal(VoiceState.Off, phone.All<WelcomeMessage>().Single().Players.Single(p => p.Id == 2).Voice);
+
+        world.SetVoice(2, phone, VoiceState.Live);
+        world.FlushMoves();
+        Assert.Single(Heard(ali));
+        world.Leave(2, phone);
+        world.FlushMoves();
+        Assert.Empty(Heard(ali));
+    }
+
+    [Fact]
+    public void Someone_with_the_microphone_on_is_not_away()
+    {
+        var world = NewWorld(new FakePasses());
+        var talking = Join(world, 1, VoiceState.Live);
+        Join(world, 2, VoiceState.Muted);
+        _time.Advance(TimeSpan.FromHours(1));
+        world.MarkIdleAsAway();
+
+        Assert.Equal(2, talking.All<PlayerUpdatedMessage>().Single(m => m.Player.Presence == Presence.Away).Player.Id);
+    }
+
+    [Fact]
+    public void A_pass_names_the_person_expires_and_is_signed()
+    {
+        var options = new VoiceOptions { Url = "wss://media.example", ApiKey = "key", ApiSecret = "secret" };
+        var pass = new LiveKitPasses(options, _time).Create(42);
+
+        Assert.Equal("wss://media.example", pass.Url);
+        var parts = pass.Token.Split('.');
+        Assert.Equal(
+            HMACSHA256.HashData(Encoding.UTF8.GetBytes("secret"), Encoding.ASCII.GetBytes($"{parts[0]}.{parts[1]}")),
+            Base64Url.DecodeFromChars(parts[2]));
+        var claims = JsonDocument.Parse(Base64Url.DecodeFromChars(parts[1])).RootElement;
+        Assert.Equal(("key", "42"), (claims.GetProperty("iss").GetString(), claims.GetProperty("sub").GetString()));
+        var now = _time.GetUtcNow().ToUnixTimeSeconds();
+        Assert.InRange(claims.GetProperty("exp").GetInt64(), now + 1, now + 600);
+        var grant = claims.GetProperty("video");
+        Assert.Equal("offichat", grant.GetProperty("room").GetString());
+        Assert.False(grant.GetProperty("canPublishData").GetBoolean());
+        Assert.Equal("microphone", Assert.Single(grant.GetProperty("canPublishSources").EnumerateArray()).GetString());
+    }
+
+    [Theory]
+    [InlineData("", "", "", false)]
+    [InlineData("wss://media.example", "key", "secret", true)]
+    public void Voice_is_on_when_it_is_set_up(string url, string key, string secret, bool on) =>
+        Assert.Equal(on, new VoiceOptions { Url = url, ApiKey = key, ApiSecret = secret }.IsOn());
+
+    [Theory]
+    [InlineData("wss://media.example", "key", "")]
+    [InlineData("", "key", "secret")]
+    [InlineData("https://media.example", "key", "secret")]
+    public void Half_a_setup_stops_the_server(string url, string key, string secret) =>
+        Assert.Throws<InvalidOperationException>(
+            () => new VoiceOptions { Url = url, ApiKey = key, ApiSecret = secret }.IsOn());
+
+    [Fact]
+    public async Task Two_people_find_each_other_in_voice()
+    {
+        await using var withVoice = server.WithWebHostBuilder(b => b
+            .UseSetting("Voice:Url", "ws://media")
+            .UseSetting("Voice:ApiKey", "key")
+            .UseSetting("Voice:ApiSecret", "secret"));
+
+        async Task<(TestClient Client, int Id)> JoinAsync()
+        {
+            var account = await server.RegisterAsync();
+            var client = new TestClient(await withVoice.Server.CreateWebSocketClient()
+                .ConnectAsync(new Uri(withVoice.Server.BaseAddress, "ws"), CancellationToken.None));
+            await client.SendAsync(new HelloMessage(ProtocolJson.Version, account.Token));
+            Assert.True((await client.NextAsync<WelcomeMessage>()).Voice);
+            await client.SendAsync(new SetVoiceMessage(VoiceState.Live));
+            Assert.Equal("ws://media", (await client.NextAsync<VoicePassMessage>()).Url);
+            return (client, account.Profile.PlayerId);
+        }
+
+        var (ali, _) = await JoinAsync();
+        using var first = ali;
+        Assert.Empty((await ali.NextAsync<HearingMessage>()).People);
+        var (veli, veliId) = await JoinAsync();
+        using var second = veli;
+        Assert.Equal(veliId, Assert.Single((await ali.NextAsync<HearingMessage>()).People).Id);
+    }
+}

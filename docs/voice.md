@@ -1,0 +1,38 @@
+# Sesli sohbet
+
+Sesi bu sunucu taşımaz; onu [LiveKit](https://livekit.io) adlı açık kaynaklı bir medya sunucusu taşır. Bu
+sunucu yalnızca kimin kimi duyacağına karar verir. Ayarlar boşsa ses kapalıdır ve ofisin geri kalanı aynen
+çalışır.
+
+## Nasıl çalışır?
+
+1. İstemci `voice` mesajıyla sesli sohbete katılır; sunucu ona imzalı bir giriş izni (`voicePass`) gönderir.
+2. Tarayıcı bu izinle doğrudan LiveKit'e bağlanır. Ses, UDP üzerinden WebRTC ile gider; Cloudflare Tunnel'dan
+   geçmez, çünkü tünel UDP taşımaz.
+3. Biri yürüdükçe sunucu, etkilenenlere yeni `hearing` listesini gönderir.
+4. Konuşanın tarayıcısı LiveKit'e "sesimi yalnızca bu listedekilere ver" der. Listede olmayan birine ses hiç
+   gönderilmez; değiştirilmiş bir istemci de onu dinleyemez.
+
+## Açmak
+
+**Deneme için LiveKit Cloud:** [cloud.livekit.io](https://cloud.livekit.io) üzerinde ücretsiz bir proje aç ve
+*Settings > API keys* bölümünden bir anahtar oluştur. Verilen üç değeri sunucunun `.env` dosyasına ekle:
+
+```bash
+VOICE_URL=wss://PROJE.livekit.cloud
+VOICE_API_KEY=...
+VOICE_API_SECRET=...
+```
+
+Sonra `docker compose --profile public up -d` ile sunucuyu yeniden başlat. `VOICE_API_SECRET` parola gibidir;
+onu bilen herkes ofise başkasının adıyla ses verebilir.
+
+**Kendi sunucunda:** LiveKit'i UDP portlarını açabildiğin bir sunucuya
+[kur](https://docs.livekit.io/transport/self-hosting/deployment/) ve aynı üç değeri ona göre yaz. Başka bir
+değişiklik gerekmez.
+
+**Kendi bilgisayarında geliştirirken:** `livekit-server --dev` çalıştır ve Offichat'i şu ayarlarla başlat:
+
+```bash
+Voice__Url=ws://localhost:7880 Voice__ApiKey=devkey Voice__ApiSecret=secret dotnet run --project Offichat.Api
+```

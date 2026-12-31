@@ -20,6 +20,9 @@ builder.Services.AddOptions<OfficeOptions>().BindConfiguration(OfficeOptions.Sec
 builder.Services.AddSingleton(sp => sp.GetRequiredService<IOptions<OfficeOptions>>().Value);
 builder.Services.AddSingleton(sp => OfficeMap.Load(
     Path.Combine(AppContext.BaseDirectory, sp.GetRequiredService<OfficeOptions>().MapPath)));
+var voice = builder.Configuration.GetSection(VoiceOptions.Section).Get<VoiceOptions>() ?? new VoiceOptions();
+if (voice.IsOn())
+    builder.Services.AddSingleton<IVoicePasses>(sp => new LiveKitPasses(voice, sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton<OfficeWorld>();
 builder.Services.AddSingleton<TrafficCounter>();
 builder.Services.AddSingleton<ClientHandler>();

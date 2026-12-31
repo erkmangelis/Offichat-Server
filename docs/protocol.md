@@ -30,6 +30,7 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 | `presence` | `presence` | `available`, `busy`, `away`. |
 | `profile` | `displayName`, `jobTitle`, `statusMessage`, `appearance` | Kalıcı olarak saklanır. |
 | `emote` | `emote` | `wave`, `heart`, `laugh`, `thumbsUp`, `question`, `coffee`. |
+| `voice` | `state` | `off`, `muted`, `live`, `deafened`. `off` durumundan çıkana `voicePass` gönderilir. |
 | `ping` | `id` | Bağlantıyı ölçer. Kişiyi etkin saymaz. |
 
 `facing`: `down`, `up`, `left`, `right`. `pose`: `idle`, `walk`, `sit`.
@@ -38,14 +39,16 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 
 | `t` | Alanlar | Not |
 | --- | --- | --- |
-| `welcome` | `selfId`, `walkSpeed`, `nearbyRadius`, `map`, `players`, `history` | `hello` yanıtı. Yeniden bağlanınca her şeyin yerine geçer. |
+| `welcome` | `selfId`, `walkSpeed`, `nearbyRadius`, `map`, `players`, `history`, `voice` | `hello` yanıtı. Yeniden bağlanınca her şeyin yerine geçer. `voice`: bu sunucuda ses var mı. |
 | `joined`, `player` | `player` | Biri geldi; birinin profili ya da durumu değişti. |
 | `left` | `id` | |
 | `moves` | `moves: [{id, x, y, facing, pose}]` | Saniyede en fazla 10 kez, hareket edenlerin hepsi birlikte. |
 | `correct` | `x`, `y` | Hareket reddedildi; istemci bu konuma dönmeli. |
 | `chat` | `from`, `name`, `scope`, `text`, `at`, `to?` | Gönderen de kendi mesajını buradan alır. |
 | `emote` | `id`, `emote` | |
-| `error` | `code` | `rate_limited`, `invalid_message`, `invalid_profile`, `message_too_long`, `player_offline`. |
+| `voicePass` | `url`, `token` | Ses sunucusuna (LiveKit) giriş izni. |
+| `hearing` | `people: [{id, volume}]` | Sesli sohbette duyabildiğin ve seni duyabilen herkes; `volume` 0 ile 1 arasıdır. Önceki listenin yerine geçer. |
+| `error` | `code` | `rate_limited`, `invalid_message`, `invalid_profile`, `message_too_long`, `player_offline`, `voice_unavailable`. |
 | `pong` | `id`, `queued`, `server: {uptime, messagesIn, messagesOut, bytesIn, bytesOut}` | `ping` yanıtı. `queued`: bu istemciye gönderilmeyi bekleyen mesaj sayısı. `server`: sunucu açıldığından beri bütün istemcilerin toplamı; `uptime` saniyedir. |
 
 ### Kapanış kodları
@@ -62,5 +65,6 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 
 - **Özel oda** (`zones[].private`): `nearby` mesajları yalnızca aynı odadakiler duyar.
 - **Özel odaların dışı**: `nearbyRadius` içindeki, özel odada olmayan herkes duyar.
+- **Ses** aynı kurala uyar ve uzaklaştıkça kısılır. Yalnızca sesli sohbete katılanlar duyar ve duyulur. Ayrıntılar: [voice.md](voice.md).
 - **`office`**: çevrimiçi herkes. Yalnızca bu mesajlar veritabanına yazılır.
 - **`whisper`**: yalnızca alıcı ve gönderen.

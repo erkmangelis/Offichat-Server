@@ -14,6 +14,8 @@ namespace Offichat.Application.Protocol;
 [JsonDerivedType(typeof(ChatMessage), "chat")]
 [JsonDerivedType(typeof(PlayerUpdatedMessage), "player")]
 [JsonDerivedType(typeof(EmoteMessage), "emote")]
+[JsonDerivedType(typeof(VoicePassMessage), "voicePass")]
+[JsonDerivedType(typeof(HearingMessage), "hearing")]
 [JsonDerivedType(typeof(ErrorMessage), "error")]
 [JsonDerivedType(typeof(PongMessage), "pong")]
 public abstract record ServerMessage;
@@ -28,12 +30,14 @@ public sealed record PlayerState(
     float X,
     float Y,
     Facing Facing,
-    Pose Pose);
+    Pose Pose,
+    VoiceState Voice);
 
 public sealed record MoveState(int Id, float X, float Y, Facing Facing, Pose Pose);
 
 /// <summary>
 /// Answers a hello. <see cref="Players"/> includes the person who joined. Speed and radius are in pixels.
+/// <see cref="Voice"/> tells whether this server offers voice.
 /// </summary>
 public sealed record WelcomeMessage(
     int SelfId,
@@ -41,7 +45,8 @@ public sealed record WelcomeMessage(
     float NearbyRadius,
     OfficeMap Map,
     IReadOnlyList<PlayerState> Players,
-    IReadOnlyList<ChatMessage> History) : ServerMessage;
+    IReadOnlyList<ChatMessage> History,
+    bool Voice) : ServerMessage;
 
 public sealed record JoinedMessage(PlayerState Player) : ServerMessage;
 
@@ -66,6 +71,18 @@ public sealed record PlayerUpdatedMessage(PlayerState Player) : ServerMessage;
 
 public sealed record EmoteMessage(int Id, EmoteKind Emote) : ServerMessage;
 
+/// <summary>Lets one person into the media server, which carries the sound itself.</summary>
+public sealed record VoicePassMessage(string Url, string Token) : ServerMessage;
+
+/// <summary>
+/// Everyone in voice whom the receiver may hear, and who may hear the receiver: hearing always goes both
+/// ways. Replaces the previous list. The receiver's client lets only these people have its sound.
+/// </summary>
+public sealed record HearingMessage(IReadOnlyList<HeardPerson> People) : ServerMessage;
+
+/// <summary>Volume goes from 0 to 1 and depends on the distance.</summary>
+public sealed record HeardPerson(int Id, float Volume);
+
 /// <summary>A code that the client translates. The connection stays open unless the socket closes.</summary>
 public sealed record ErrorMessage(string Code) : ServerMessage;
 
@@ -84,6 +101,7 @@ public static class ErrorCodes
     public const string InvalidProfile = "invalid_profile";
     public const string MessageTooLong = "message_too_long";
     public const string PlayerOffline = "player_offline";
+    public const string VoiceUnavailable = "voice_unavailable";
 }
 
 /// <summary>WebSocket close codes. 4000 to 4999 is the range reserved for applications.</summary>
