@@ -28,6 +28,8 @@ services:
       Voice__ApiSecret: ${VOICE_API_SECRET:-}
       # Usernames with commas in between. They may speak to everyone, and mute or remove people.
       Office__Admins: ${ADMINS:-}
+      # Ways of talking that start switched off, like "shout,bubbles". Admins can switch them in the office.
+      Office__LabOff: ${LAB_OFF:-}
     volumes:
       # The browser build of the client. An empty folder is fine; the server then has no web page.
       - ./web:/app/wwwroot:ro

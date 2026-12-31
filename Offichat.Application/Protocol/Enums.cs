@@ -19,6 +19,39 @@ public enum VoiceState
     Deafened,
 }
 
+/// <summary>How far somebody's voice goes. Never out of a private room or into one.</summary>
+public enum VoiceReach
+{
+    /// <summary>As far as nearby chat.</summary>
+    Nearby,
+    /// <summary>Only right next to the speaker.</summary>
+    Whisper,
+    /// <summary>Two and a half times as far as usual.</summary>
+    Shout,
+    /// <summary>The whole zone, however large, and whoever is nearby.</summary>
+    Room,
+    /// <summary>Everyone who isn't in a private room.</summary>
+    Office,
+    /// <summary>Only the speaker's channel.</summary>
+    Channel,
+}
+
+/// <summary>What admins can switch on and off, to try it.</summary>
+public enum LabFeature
+{
+    Whisper,
+    Shout,
+    RoomVoice,
+    OfficeVoice,
+    Channels,
+    GroupCalls,
+    Bubbles,
+    /// <summary>Locking a private room, and asking to come in.</summary>
+    Knocking,
+    Stage,
+    RaiseHand,
+}
+
 /// <summary>How a call looks to the person who gets the message.</summary>
 public enum CallState
 {

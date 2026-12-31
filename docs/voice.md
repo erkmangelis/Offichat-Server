@@ -30,13 +30,32 @@ bir anahtar üretilir. Şifrelemeyi desteklemeyen çok eski tarayıcılar sesli 
 
 ## Aramalar, duyurular ve yöneticiler
 
-- **Arama:** İki kişi nerede olurlarsa olsunlar yalnızca birbirlerini duyar; yanlarındakiler onları duymaz, onlar da
+- **Arama:** İki ya da daha çok kişi (en fazla 8) nerede olurlarsa olsunlar yalnızca birbirlerini duyar; yanlarındakiler onları duymaz, onlar da
   yanlarındakileri. Cevaplanmayan arama 30 saniye çalar. Durumu *Meşgul* olan aranamaz.
 - **Duyuru:** Bir yönetici açtığında sesli sohbetteki herkes onu duyar; özel odadakiler ve aramadakiler de.
 - **Susturma ve çıkarma:** Yöneticinin susturduğu kişinin sesi, kamerası ve ekranı kimseye ulaşmaz. Çıkarılan kişi 10
   dakika geri giremez. Sunucu yeniden başlayınca ikisi de unutulur.
 
 Yöneticileri `.env` dosyasında kullanıcı adlarıyla belirle ve sunucuyu yeniden başlat: `ADMINS=ayse,mehmet`
+
+## Denenen konuşma biçimleri
+
+Bunların hepsi denemedir. Yöneticiler her birini ofis açıkken *Seni kim duyar?* panelinden herkes için açıp kapatır; hangilerinin
+kapalı başlayacağı `.env` dosyasında yazılabilir: `LAB_OFF=shout,bubbles`. Kod `OfficeWorld.Lab.cs` ve
+`OfficeWorld.Hearing.cs` içindedir.
+
+- **Ne kadar uzağa:** fısıltı (hemen yanındakiler), yakın (her zamanki), bağırma (iki buçuk kat uzak), bu alan (bütün
+  mutfak, bütün açık ofis…) ve herkes. Sesli sohbetten çıkınca yeniden *yakın* olur.
+- **Kanal:** Aynı kanaldakiler nerede olurlarsa olsunlar birbirini, ayrıca yanlarındakileri duyar. İsteyen yalnızca
+  kanalına konuşur.
+- **Konuşma balonu:** Açık alanda yan yana duranlar yalnızca birbirini duyar. Dışarıdaki katılmak isteyebilir;
+  uzaklaşan balondan çıkar.
+- **Kilit ve kapı çalma:** Özel odadaki biri kapıyı kilitler; dışarıdaki kapıyı çalar, içeridekilerden biri onu alır.
+  İzin tek giriş içindir. Oda boşalınca kilit açılır.
+- **Sahne:** Dinlenme alanındaki sahnede duranı o alandaki herkes tam sesle duyar. El kaldıranın adının yanında el görünür.
+
+Seçim ne olursa olsun özel odadan dışarı ses çıkmaz, içeri de girmez; bunun dışında kalanlar yalnızca aynı kanaldakiler,
+arama ve duyurudur. Kamera ve ekran da sesle aynı kişilere gider.
 
 ## Altyazı ve kayıt
 

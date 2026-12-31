@@ -4,8 +4,10 @@ using Offichat.Application.Protocol;
 
 namespace Offichat.Application.Office;
 
-/// <summary>An area of the map, in tiles. What is said in a private zone stays in it.</summary>
-public sealed record Zone(string Id, string Name, int X, int Y, int Width, int Height, bool Private);
+/// <summary>An area of the map, in tiles. What is said in a private zone stays in it. Everyone in the zone
+/// <see cref="StageOf"/> hears who stands in this one. Where zones overlap, the first one counts.</summary>
+public sealed record Zone(
+    string Id, string Name, int X, int Y, int Width, int Height, bool Private, string? StageOf = null);
 
 /// <summary>Where <see cref="Game"/> is set, people near the object can play it.</summary>
 public sealed record ObjectType(int Width, int Height, bool Solid, bool Seat = false, GameKind? Game = null);
