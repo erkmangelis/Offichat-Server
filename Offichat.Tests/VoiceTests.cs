@@ -90,19 +90,19 @@ public class VoiceTests(ServerFixture server) : IClassFixture<ServerFixture>
     }
 
     [Theory]
-    [InlineData(1, 1f)] // On the same tile.
-    [InlineData(3, 1f)] // A third of the way.
-    [InlineData(4, 0.8f)]
-    [InlineData(7, 0.1f)] // Where nearby chat ends.
-    public void Voices_fade_with_distance(int tile, float volume)
+    [InlineData(1, 1f, 0f)] // On the same tile.
+    [InlineData(3, 1f, 0.25f)] // A third of the way.
+    [InlineData(4, 0.8f, 0.5f)]
+    [InlineData(7, 0.1f, 1f)] // Where nearby chat ends.
+    public void Voices_fade_with_distance_and_have_a_side(int tile, float volume, float pan)
     {
         var world = NewWorld(new FakePasses());
         var ali = Join(world, 1, VoiceState.Live);
         var veli = Join(world, 2, VoiceState.Muted, tile);
 
         // The same both ways: Veli's list also tells his client who may have his sound.
-        Assert.Equal([new HeardPerson(2, volume)], Heard(ali));
-        Assert.Equal([new HeardPerson(1, volume)], Heard(veli));
+        Assert.Equal([new HeardPerson(2, volume, pan)], Heard(ali));
+        Assert.Equal([new HeardPerson(1, volume, -pan)], Heard(veli));
     }
 
     [Fact]
@@ -114,7 +114,8 @@ public class VoiceTests(ServerFixture server) : IClassFixture<ServerFixture>
         world.FlushMoves();
         var before = ali.All<HearingMessage>().Count();
 
-        WalkTo(world, 2, veli, 2);
+        world.Move(2, veli, new MoveMessage(1.8f * 16, 2.5f * 16, Facing.Right, Pose.Walk));
+        world.FlushMoves();
         Assert.Equal(before, ali.All<HearingMessage>().Count());
 
         WalkTo(world, 2, veli, 8);
@@ -130,8 +131,8 @@ public class VoiceTests(ServerFixture server) : IClassFixture<ServerFixture>
         var alsoInside = Join(world, 2, VoiceState.Live, 12);
         var atTheDoor = Join(world, 3, VoiceState.Live, 9);
 
-        Assert.Equal([new HeardPerson(2, 1)], Heard(inside));
-        Assert.Equal([new HeardPerson(1, 1)], Heard(alsoInside));
+        Assert.Equal((2, 1f), (Assert.Single(Heard(inside)).Id, Heard(inside)[0].Volume));
+        Assert.Equal((1, 1f), (Assert.Single(Heard(alsoInside)).Id, Heard(alsoInside)[0].Volume));
         Assert.Empty(Heard(atTheDoor));
     }
 

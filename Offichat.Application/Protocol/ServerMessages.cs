@@ -80,8 +80,10 @@ public sealed record VoicePassMessage(string Url, string Token) : ServerMessage;
 /// </summary>
 public sealed record HearingMessage(IReadOnlyList<HeardPerson> People) : ServerMessage;
 
-/// <summary>Volume goes from 0 to 1 and depends on the distance.</summary>
-public sealed record HeardPerson(int Id, float Volume);
+/// <summary>
+/// Volume goes from 0 to 1 and depends on the distance. Pan goes from -1 (left of the receiver) to 1 (right).
+/// </summary>
+public sealed record HeardPerson(int Id, float Volume, float Pan);
 
 /// <summary>A code that the client translates. The connection stays open unless the socket closes.</summary>
 public sealed record ErrorMessage(string Code) : ServerMessage;
