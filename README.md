@@ -58,7 +58,9 @@ istemcilere gönderir; bu yüzden düzeni değiştirmek için istemciyi güncell
   ters vekil kullanırsan WebSocket'i iletmeli ve ziyaretçinin adresini `X-Forwarded-For` ile göndermeli;
   giriş denemesi sınırı bu adrese göre sayar.
 - **Tarayıcı istemcisi:** Compose, `web/` klasöründeki web çıktısını `/` adresinde yayınlar.
+- **Sesli sohbet:** Kapalı gelir; [docs/voice.md](docs/voice.md) nasıl açılacağını anlatır.
 - **Ayarlar:** `appsettings.json` içindeki her değer ortam değişkeniyle değiştirilebilir, örneğin
   `ConnectionStrings__DefaultConnection` veya `Office__AwayAfter`.
 - **Tek kopya:** Kimin nerede olduğu bellekte tutulur, bu yüzden aynı anda yalnızca bir sunucu çalıştır.
-- **Gizlilik:** Yalnızca tüm ofise yazılan mesajlar saklanır; yakındakilere yazılanlar ve fısıltılar saklanmaz.
+- **Gizlilik:** Yalnızca tüm ofise yazılan mesajlar saklanır; yakındakilere yazılanlar ve
+  fısıltılar saklanmaz. Sesli sohbet kaydedilmez.

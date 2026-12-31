@@ -22,6 +22,10 @@ services:
       ConnectionStrings__DefaultConnection: "Host=db;Database=Offichat;Username=postgres;Password=${POSTGRES_PASSWORD}"
       # The tunnel passes on each visitor's address, which the sign-in limit counts by.
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      # Voice is off until these are in .env. See docs/voice.md.
+      Voice__Url: ${VOICE_URL:-}
+      Voice__ApiKey: ${VOICE_API_KEY:-}
+      Voice__ApiSecret: ${VOICE_API_SECRET:-}
     volumes:
       # The browser build of the client. An empty folder is fine; the server then has no web page.
       - ./web:/app/wwwroot:ro

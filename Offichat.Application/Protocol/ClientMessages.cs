@@ -11,6 +11,7 @@ namespace Offichat.Application.Protocol;
 [JsonDerivedType(typeof(SetPresenceMessage), "presence")]
 [JsonDerivedType(typeof(UpdateProfileMessage), "profile")]
 [JsonDerivedType(typeof(SendEmoteMessage), "emote")]
+[JsonDerivedType(typeof(SetVoiceMessage), "voice")]
 [JsonDerivedType(typeof(PingMessage), "ping")]
 public abstract record ClientMessage;
 
@@ -30,6 +31,9 @@ public sealed record UpdateProfileMessage(
     Appearance Appearance) : ClientMessage;
 
 public sealed record SendEmoteMessage(EmoteKind Emote) : ClientMessage;
+
+/// <summary>Leaving <see cref="VoiceState.Off"/> is answered with a <see cref="VoicePassMessage"/>.</summary>
+public sealed record SetVoiceMessage(VoiceState State) : ClientMessage;
 
 /// <summary>Asks for a <see cref="PongMessage"/> with the same id, to measure the connection.</summary>
 public sealed record PingMessage(int Id) : ClientMessage;

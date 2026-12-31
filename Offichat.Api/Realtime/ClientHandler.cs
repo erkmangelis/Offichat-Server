@@ -117,7 +117,8 @@ public sealed class ClientHandler(
                 connection.Send(ProtocolJson.Serialize(new PongMessage(ping.Id, connection.Queued, traffic.Read())));
                 break;
 
-            case SendChatMessage or SendEmoteMessage or SetPresenceMessage or UpdateProfileMessage
+            case SendChatMessage or SendEmoteMessage or SetPresenceMessage or SetVoiceMessage
+                or UpdateProfileMessage
                 when !limits.Social.TryTake():
                 SendError(connection, ErrorCodes.RateLimited);
                 break;
@@ -133,6 +134,10 @@ public sealed class ClientHandler(
 
             case SetPresenceMessage presence:
                 world.SetPresence(playerId, connection, presence.Presence);
+                break;
+
+            case SetVoiceMessage voice:
+                world.SetVoice(playerId, connection, voice.State);
                 break;
 
             case UpdateProfileMessage update:

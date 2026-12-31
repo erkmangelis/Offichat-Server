@@ -7,15 +7,21 @@ namespace Offichat.Application.Office;
 /// Who is in the office, where they are and who can hear them. All state lives in memory behind one
 /// lock; nothing inside the lock waits, because sending only puts bytes in the client's own queue.
 /// </summary>
-public sealed class OfficeWorld(OfficeMap map, OfficeOptions options, TimeProvider time)
+public sealed class OfficeWorld(
+    OfficeMap map, OfficeOptions options, TimeProvider time, IVoicePasses? voicePasses = null)
 {
     // Phones and laptops deliver moves in clumps, so allow one second of walking to arrive at once.
     private const double SpeedTolerance = 1.25;
+
+    // Voices are at full volume up close, and still just audible where nearby chat ends.
+    private const float FullVolumeWithin = 1 / 3f;
+    private const float LowestVolume = 0.1f;
 
     private readonly Lock _lock = new();
     private readonly Dictionary<int, Occupant> _occupants = [];
     private readonly Dictionary<int, (float X, float Y)> _lastPositions = [];
     private int _nextSpawn;
+    private bool _hearingMayHaveChanged;
 
     public OfficeMap Map => map;
 
@@ -41,6 +47,8 @@ public sealed class OfficeWorld(OfficeMap map, OfficeOptions options, TimeProvid
                 occupant.Link.Close(CloseCodes.SignedInElsewhere);
                 occupant.Link = link;
                 occupant.Profile = profile;
+                occupant.LeaveVoice();
+                _hearingMayHaveChanged = true;
                 Touch(occupant);
                 Broadcast(new PlayerUpdatedMessage(occupant.State), except: profile.PlayerId);
             }
@@ -58,7 +66,8 @@ public sealed class OfficeWorld(OfficeMap map, OfficeOptions options, TimeProvid
                 options.NearbyRadius,
                 map,
                 [.. _occupants.Values.Select(o => o.State)],
-                history));
+                history,
+                voicePasses is not null));
         }
     }
 
@@ -71,6 +80,7 @@ public sealed class OfficeWorld(OfficeMap map, OfficeOptions options, TimeProvid
                 return;
             _occupants.Remove(playerId);
             _lastPositions[playerId] = (occupant.X, occupant.Y);
+            _hearingMayHaveChanged = true;
             Broadcast(new LeftMessage(playerId));
         }
     }
@@ -110,7 +120,12 @@ public sealed class OfficeWorld(OfficeMap map, OfficeOptions options, TimeProvid
                     occupant.Profile.PlayerId, occupant.X, occupant.Y, occupant.Facing, occupant.Pose));
             }
             if (moves.Count > 0)
+            {
                 Broadcast(new MovesMessage(moves));
+                _hearingMayHaveChanged = true;
+            }
+            if (_hearingMayHaveChanged)
+                SendHearing();
         }
     }
 
@@ -187,6 +202,32 @@ public sealed class OfficeWorld(OfficeMap map, OfficeOptions options, TimeProvid
         }
     }
 
+    public void SetVoice(int playerId, IClientLink link, VoiceState state)
+    {
+        lock (_lock)
+        {
+            if (!TryGet(playerId, link, out var occupant))
+                return;
+            if (voicePasses is null)
+            {
+                Send(occupant, new ErrorMessage(ErrorCodes.VoiceUnavailable));
+                return;
+            }
+
+            Touch(occupant);
+            if (occupant.Voice == state)
+                return;
+            if (occupant.Voice == VoiceState.Off)
+                Send(occupant, voicePasses.Create(playerId));
+            if (state == VoiceState.Off)
+                occupant.LeaveVoice();
+            else
+                occupant.Voice = state;
+            _hearingMayHaveChanged = true;
+            Broadcast(new PlayerUpdatedMessage(occupant.State));
+        }
+    }
+
     public void UpdateProfile(int playerId, IClientLink link, Profile profile)
     {
         lock (_lock)
@@ -199,7 +240,10 @@ public sealed class OfficeWorld(OfficeMap map, OfficeOptions options, TimeProvid
         }
     }
 
-    /// <summary>Marks people who have been still for a while as away.</summary>
+    /// <summary>
+    /// Marks people who have been still for a while as away. Someone with the microphone on is in a
+    /// conversation, even when they work in another window.
+    /// </summary>
     public void MarkIdleAsAway()
     {
         lock (_lock)
@@ -207,12 +251,43 @@ public sealed class OfficeWorld(OfficeMap map, OfficeOptions options, TimeProvid
             foreach (var occupant in _occupants.Values)
             {
                 if (occupant.Presence != Presence.Available
+                    || occupant.Voice == VoiceState.Live
                     || time.GetElapsedTime(occupant.LastActive) < options.AwayAfter)
                     continue;
                 occupant.IsAutoAway = true;
                 ChangePresence(occupant, Presence.Away);
             }
         }
+    }
+
+    /// <summary>Tells everyone in voice whose list changed whom they can hear now.</summary>
+    private void SendHearing()
+    {
+        _hearingMayHaveChanged = false;
+        var inVoice = _occupants.Values.Where(o => o.Voice != VoiceState.Off).ToList();
+        foreach (var listener in inVoice)
+        {
+            // A deafened person stays out of every list, so nobody sends them sound for nothing.
+            List<HeardPerson> heard = listener.Voice == VoiceState.Deafened
+                ? []
+                : [.. inVoice
+                    .Where(o => o != listener && o.Voice != VoiceState.Deafened && CanHear(o, listener))
+                    .Select(o => new HeardPerson(o.Profile.PlayerId, VolumeBetween(o, listener)))];
+            if (listener.Heard is not null && listener.Heard.SequenceEqual(heard))
+                continue;
+            listener.Heard = heard;
+            Send(listener, new HearingMessage(heard));
+        }
+    }
+
+    /// <summary>For two people who can hear each other. In steps, so that few messages are needed.</summary>
+    private float VolumeBetween(Occupant one, Occupant other)
+    {
+        if (PrivateRoomOf(one) is not null)
+            return 1;
+        var distance = OfficeMap.Distance(one.X, one.Y, other.X, other.Y) / options.NearbyRadius;
+        var faded = Math.Clamp((distance - FullVolumeWithin) / (1 - FullVolumeWithin), 0, 1);
+        return MathF.Round(1 - (faded * (1 - LowestVolume)), 1);
     }
 
     private bool CanHear(Occupant speaker, Occupant listener)
@@ -301,12 +376,21 @@ public sealed class OfficeWorld(OfficeMap map, OfficeOptions options, TimeProvid
         public Pose Pose { get; set; } = Pose.Idle;
         public Presence Presence { get; set; } = Presence.Available;
         public bool IsAutoAway { get; set; }
+        public VoiceState Voice { get; set; }
+        /// <summary>What the last hearing message said, or null when none was sent since joining voice.</summary>
+        public IReadOnlyList<HeardPerson>? Heard { get; set; }
         public bool Moved { get; set; }
         public long LastActive { get; set; } = now;
         public TokenBucket MoveBudget { get; } = moveBudget;
 
+        public void LeaveVoice()
+        {
+            Voice = VoiceState.Off;
+            Heard = null;
+        }
+
         public PlayerState State => new(
             Profile.PlayerId, Profile.DisplayName, Profile.JobTitle, Profile.StatusMessage,
-            Profile.Appearance, Presence, X, Y, Facing, Pose);
+            Profile.Appearance, Presence, X, Y, Facing, Pose, Voice);
     }
 }
