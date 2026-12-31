@@ -46,7 +46,7 @@ public sealed class LiveKitPasses(VoiceOptions options, TimeProvider time) : IVo
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan ClockDifference = TimeSpan.FromMinutes(1);
 
-    private static readonly string[] AllowedSources = ["microphone", "camera", "screen_share"];
+    private static readonly string[] AllowedSources = ["microphone", "camera", "screen_share", "screen_share_audio"];
 
     public VoicePassMessage Create(int playerId)
     {
