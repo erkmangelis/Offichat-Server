@@ -272,7 +272,7 @@ public sealed class OfficeWorld(
                 ? []
                 : [.. inVoice
                     .Where(o => o != listener && o.Voice != VoiceState.Deafened && CanHear(o, listener))
-                    .Select(o => new HeardPerson(o.Profile.PlayerId, VolumeBetween(o, listener)))];
+                    .Select(o => new HeardPerson(o.Profile.PlayerId, VolumeBetween(o, listener), PanOf(o, listener)))];
             if (listener.Heard is not null && listener.Heard.SequenceEqual(heard))
                 continue;
             listener.Heard = heard;
@@ -288,6 +288,13 @@ public sealed class OfficeWorld(
         var distance = OfficeMap.Distance(one.X, one.Y, other.X, other.Y) / options.NearbyRadius;
         var faded = Math.Clamp((distance - FullVolumeWithin) / (1 - FullVolumeWithin), 0, 1);
         return MathF.Round(1 - (faded * (1 - LowestVolume)), 1);
+    }
+
+    /// <summary>On which side of the listener the speaker is, in steps for the same reason.</summary>
+    private float PanOf(Occupant speaker, Occupant listener)
+    {
+        var side = Math.Clamp((speaker.X - listener.X) / options.NearbyRadius, -1, 1);
+        return MathF.Round(side * 4) / 4;
     }
 
     private bool CanHear(Occupant speaker, Occupant listener)

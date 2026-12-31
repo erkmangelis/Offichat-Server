@@ -47,7 +47,7 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 | `chat` | `from`, `name`, `scope`, `text`, `at`, `to?` | Gönderen de kendi mesajını buradan alır. |
 | `emote` | `id`, `emote` | |
 | `voicePass` | `url`, `token` | Ses sunucusuna (LiveKit) giriş izni. |
-| `hearing` | `people: [{id, volume}]` | Sesli sohbette duyabildiğin ve seni duyabilen herkes; `volume` 0 ile 1 arasıdır. Önceki listenin yerine geçer. |
+| `hearing` | `people: [{id, volume, pan}]` | Sesli sohbette duyabildiğin ve seni duyabilen herkes; `volume` 0 ile 1 arasıdır; `pan` -1 (solunda) ile 1 (sağında) arasıdır. Önceki listenin yerine geçer. |
 | `error` | `code` | `rate_limited`, `invalid_message`, `invalid_profile`, `message_too_long`, `player_offline`, `voice_unavailable`. |
 | `pong` | `id`, `queued`, `server: {uptime, messagesIn, messagesOut, bytesIn, bytesOut}` | `ping` yanıtı. `queued`: bu istemciye gönderilmeyi bekleyen mesaj sayısı. `server`: sunucu açıldığından beri bütün istemcilerin toplamı; `uptime` saniyedir. |
 
