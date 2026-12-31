@@ -1,3 +1,5 @@
+using Offichat.Application.Protocol;
+
 namespace Offichat.Application.Office;
 
 public sealed class OfficeOptions
@@ -18,7 +20,13 @@ public sealed class OfficeOptions
     /// <summary>The usernames of the people who may announce, mute and remove, with commas in between.</summary>
     public string Admins { get; set; } = "";
 
-    /// <summary>An unanswered call rings this long.</summary>
+    /// <summary>
+    /// The new ways of talking that start switched off, like "shout, bubbles", with commas in between. Admins
+    /// can switch each one while the office is open.
+    /// </summary>
+    public string LabOff { get; set; } = "";
+
+    /// <summary>An unanswered call rings this long, and so does a knock on a door.</summary>
     public TimeSpan RingFor { get; set; } = TimeSpan.FromSeconds(30);
 
     /// <summary>Someone whom an admin removed can't come back for this long.</summary>
@@ -26,6 +34,12 @@ public sealed class OfficeOptions
 
     public int ChatHistorySize { get; set; } = 50;
     public int ChatMaxLength { get; set; } = 500;
+
+    public IEnumerable<LabFeature> SwitchedOff => LabOff
+        .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+        .Select(name => Enum.TryParse<LabFeature>(name, ignoreCase: true, out var feature)
+            ? feature
+            : throw new InvalidDataException($"Office:LabOff has '{name}', which doesn't exist."));
 
     public bool IsAdmin(string username) => Admins
         .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)

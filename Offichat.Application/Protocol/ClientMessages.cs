@@ -20,6 +20,14 @@ namespace Offichat.Application.Protocol;
 [JsonDerivedType(typeof(SendCaptionMessage), "caption")]
 [JsonDerivedType(typeof(RecordMessage), "record")]
 [JsonDerivedType(typeof(AllowRecordingMessage), "allowRecording")]
+[JsonDerivedType(typeof(SetReachMessage), "reach")]
+[JsonDerivedType(typeof(SetChannelMessage), "channel")]
+[JsonDerivedType(typeof(SetBubbleMessage), "bubble")]
+[JsonDerivedType(typeof(LockRoomMessage), "lockRoom")]
+[JsonDerivedType(typeof(SendKnockMessage), "knock")]
+[JsonDerivedType(typeof(LetInMessage), "letIn")]
+[JsonDerivedType(typeof(RaiseHandMessage), "hand")]
+[JsonDerivedType(typeof(SetLabMessage), "lab")]
 [JsonDerivedType(typeof(OpenTableMessage), "openTable")]
 [JsonDerivedType(typeof(CloseTableMessage), "closeTable")]
 [JsonDerivedType(typeof(GameActionMessage), "play")]
@@ -70,6 +78,28 @@ public sealed record RecordMessage(bool On) : ClientMessage;
 
 /// <summary>Whether that recorder may keep the sender's voice. Nobody is recorded before they allow it.</summary>
 public sealed record AllowRecordingMessage(int Id, bool Allow) : ClientMessage;
+
+public sealed record SetReachMessage(VoiceReach Reach) : ClientMessage;
+
+/// <summary>Joins the channel with this name, or leaves the current one when it is empty.</summary>
+public sealed record SetChannelMessage(string Name) : ClientMessage;
+
+/// <summary>Starts a bubble with the people right next to the sender, or leaves it.</summary>
+public sealed record SetBubbleMessage(bool On) : ClientMessage;
+
+/// <summary>The private room that the sender is in.</summary>
+public sealed record LockRoomMessage(bool On) : ClientMessage;
+
+/// <summary>Asks to come into a locked room (its zone id) or into a bubble. One of the two.</summary>
+public sealed record SendKnockMessage(string? Room = null, int? Bubble = null) : ClientMessage;
+
+/// <summary>Answers a <see cref="KnockMessage"/> from the person with this id.</summary>
+public sealed record LetInMessage(int Id, bool Allow) : ClientMessage;
+
+public sealed record RaiseHandMessage(bool On) : ClientMessage;
+
+/// <summary>Only for admins.</summary>
+public sealed record SetLabMessage(LabFeature Feature, bool On) : ClientMessage;
 
 /// <summary>Watches the game on this map object. Answered with a <see cref="GameMessage"/>.</summary>
 public sealed record OpenTableMessage(int Table) : ClientMessage;

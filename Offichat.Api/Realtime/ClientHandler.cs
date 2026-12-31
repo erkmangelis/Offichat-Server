@@ -134,6 +134,8 @@ public sealed class ClientHandler(
             case SendChatMessage or SendEmoteMessage or SetPresenceMessage or SetVoiceMessage
                 or UpdateProfileMessage or StartCallMessage or AnnounceMessage or ModerateMessage
                 or RecordMessage or AllowRecordingMessage
+                or SetReachMessage or SetChannelMessage or SetBubbleMessage or LockRoomMessage
+                or SendKnockMessage or LetInMessage or RaiseHandMessage or SetLabMessage
                 when !limits.Social.TryTake():
                 SendError(connection, ErrorCodes.RateLimited);
                 break;
@@ -169,6 +171,38 @@ public sealed class ClientHandler(
 
             case AllowRecordingMessage allow:
                 world.AllowRecording(playerId, connection, allow.Id, allow.Allow);
+                break;
+
+            case SetReachMessage reach:
+                world.SetReach(playerId, connection, reach.Reach);
+                break;
+
+            case SetChannelMessage channel:
+                world.SetChannel(playerId, connection, channel.Name);
+                break;
+
+            case SetBubbleMessage bubble:
+                world.SetBubble(playerId, connection, bubble.On);
+                break;
+
+            case LockRoomMessage door:
+                world.LockRoom(playerId, connection, door.On);
+                break;
+
+            case SendKnockMessage knock:
+                world.Knock(playerId, connection, knock.Room, knock.Bubble);
+                break;
+
+            case LetInMessage letIn:
+                world.LetIn(playerId, connection, letIn.Id, letIn.Allow);
+                break;
+
+            case RaiseHandMessage hand:
+                world.RaiseHand(playerId, connection, hand.On);
+                break;
+
+            case SetLabMessage lab:
+                world.SetLab(playerId, connection, lab.Feature, lab.On);
                 break;
 
             case OpenTableMessage open:

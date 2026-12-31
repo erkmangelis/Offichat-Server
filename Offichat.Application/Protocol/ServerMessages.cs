@@ -17,6 +17,10 @@ namespace Offichat.Application.Protocol;
 [JsonDerivedType(typeof(VoicePassMessage), "voicePass")]
 [JsonDerivedType(typeof(HearingMessage), "hearing")]
 [JsonDerivedType(typeof(CallMessage), "call")]
+[JsonDerivedType(typeof(LabMessage), "lab")]
+[JsonDerivedType(typeof(RoomsMessage), "rooms")]
+[JsonDerivedType(typeof(KnockMessage), "knock")]
+[JsonDerivedType(typeof(KnockEndedMessage), "knockEnded")]
 [JsonDerivedType(typeof(CaptionMessage), "caption")]
 [JsonDerivedType(typeof(RecordingAllowedMessage), "recordingAllowed")]
 [JsonDerivedType(typeof(GameMessage), "game")]
@@ -44,7 +48,11 @@ public sealed record PlayerState(
     bool Recording,
     bool Muted,
     bool Admin,
-    bool It);
+    bool It,
+    VoiceReach Reach,
+    string Channel,
+    bool Hand,
+    int? Bubble = null);
 
 public sealed record MoveState(int Id, float X, float Y, Facing Facing, Pose Pose);
 
@@ -59,7 +67,9 @@ public sealed record WelcomeMessage(
     OfficeMap Map,
     IReadOnlyList<PlayerState> Players,
     IReadOnlyList<ChatMessage> History,
-    bool Voice) : ServerMessage;
+    bool Voice,
+    IReadOnlyList<LabFeature> Lab,
+    IReadOnlyList<string> LockedRooms) : ServerMessage;
 
 public sealed record JoinedMessage(PlayerState Player) : ServerMessage;
 
@@ -102,8 +112,24 @@ public sealed record HearingMessage(IReadOnlyList<HeardPerson> People, IReadOnly
 /// </summary>
 public sealed record HeardPerson(int Id, float Volume, float Pan);
 
-/// <summary>Where the receiver's call with that person stands.</summary>
-public sealed record CallMessage(CallState State, int With) : ServerMessage;
+/// <summary>
+/// Where the receiver's call stands. While it is active, <see cref="People"/> are all the others in it, and
+/// <see cref="Inviting"/> is the person whom the receiver is calling into it.
+/// </summary>
+public sealed record CallMessage(
+    CallState State, int With, IReadOnlyList<int>? People = null, int? Inviting = null) : ServerMessage;
+
+/// <summary>The new ways of talking that are switched on. Replaces the previous list.</summary>
+public sealed record LabMessage(IReadOnlyList<LabFeature> On) : ServerMessage;
+
+/// <summary>The ids of the private rooms that are locked. Replaces the previous list.</summary>
+public sealed record RoomsMessage(IReadOnlyList<string> Locked) : ServerMessage;
+
+/// <summary>Somebody wants to come into the room or the bubble that the receiver is in.</summary>
+public sealed record KnockMessage(int Id, string? Room = null, int? Bubble = null) : ServerMessage;
+
+/// <summary>For the person who knocked, and for those who were asked.</summary>
+public sealed record KnockEndedMessage(int Id, bool Allowed, string? Room = null) : ServerMessage;
 
 /// <summary>What someone whom the receiver hears is saying.</summary>
 public sealed record CaptionMessage(int Id, string Text, bool Final) : ServerMessage;

@@ -31,10 +31,18 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 | `profile` | `displayName`, `jobTitle`, `statusMessage`, `appearance` | Kalıcı olarak saklanır. |
 | `emote` | `emote` | `wave`, `heart`, `laugh`, `thumbsUp`, `question`, `coffee`. |
 | `voice` | `state` | `off`, `muted`, `live`, `deafened`. `off` durumundan çıkana `voicePass` gönderilir. |
-| `call` | `to` | Birini arar; nerede olduğu fark etmez. |
+| `call` | `to` | Birini arar; nerede olduğu fark etmez. Aramadayken bir kişiyi daha aramaya katar. |
 | `answer` | `accept` | Gelen aramayı açar ya da reddeder. |
 | `hangUp` | | Aramayı bitirir; henüz açılmamış olanı da. |
 | `announce` | `on` | Yalnızca yöneticiler: açıkken sesli sohbetteki herkes duyar. |
+| `reach` | `reach` | Sesin nereye kadar gider: `nearby`, `whisper`, `shout`, `room`, `office`, `channel`. |
+| `channel` | `name` | Bu addaki kanala katılır (en fazla 20 karakter); boş ad kanaldan çıkarır. |
+| `bubble` | `on` | Hemen yanındakilerle bir konuşma balonu açar ya da balondan çıkar. |
+| `lockRoom` | `on` | İçinde bulunduğun özel odayı kilitler ya da açar. |
+| `knock` | `room?`, `bubble?` | Kilitli odaya (bölge kimliği) ya da balona girmek ister; ikisinden biri. |
+| `letIn` | `id`, `allow` | Kapıyı çalan kişiye cevap. |
+| `hand` | `on` | El kaldırır ya da indirir. |
+| `lab` | `feature`, `on` | Yalnızca yöneticiler: denenen bir özelliği herkes için açar ya da kapatır. Adları: `whisper`, `shout`, `roomVoice`, `officeVoice`, `channels`, `groupCalls`, `bubbles`, `knocking`, `stage`, `raiseHand`. |
 | `moderate` | `id`, `action` | Yalnızca yöneticiler: `mute`, `unmute`, `remove`. |
 | `caption` | `text`, `final` | Söylediğinin yazıya dökülmüş hâli. `final` olana kadar her yenisi öncekinin yerine geçer. |
 | `record` | `on` | Kayda başladın ya da bitirdin; herkes görür. |
@@ -49,7 +57,7 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 
 | `t` | Alanlar | Not |
 | --- | --- | --- |
-| `welcome` | `selfId`, `walkSpeed`, `nearbyRadius`, `map`, `players`, `history`, `voice` | `hello` yanıtı. Yeniden bağlanınca her şeyin yerine geçer. `voice`: bu sunucuda ses var mı. |
+| `welcome` | `selfId`, `walkSpeed`, `nearbyRadius`, `map`, `players`, `history`, `voice`, `lab`, `lockedRooms` | `hello` yanıtı. Yeniden bağlanınca her şeyin yerine geçer. `voice`: bu sunucuda ses var mı. `lab` ve `lockedRooms`: aşağıdaki `lab` ve `rooms` gibi. |
 | `joined`, `player` | `player` | Biri geldi; birinin profili ya da durumu değişti. |
 | `left` | `id` | |
 | `moves` | `moves: [{id, x, y, facing, pose}]` | Saniyede en fazla 10 kez, hareket edenlerin hepsi birlikte. |
@@ -58,7 +66,11 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 | `emote` | `id`, `emote` | |
 | `voicePass` | `url`, `token`, `key` | Ses sunucusuna (LiveKit) giriş izni. `key`: istemcilerin sesi ve görüntüyü şifrelediği anahtar. |
 | `hearing` | `people: [{id, volume, pan}]`, `heardBy: [id]` | `people`: sesli sohbette duyabildiğin herkes; `heardBy`: seni duyabilenler. İstemci sesini yalnızca onlara verir. `volume` 0 ile 1 arasıdır; `pan` -1 (solunda) ile 1 (sağında) arasıdır. Önceki listelerin yerine geçer. |
-| `call` | `state`, `with` | `with` ile aramanın durumu: `calling` (aradın), `ringing` (seni arıyor), `active`, `ended`. |
+| `call` | `state`, `with`, `people?`, `inviting?` | `with` ile aramanın durumu: `calling` (aradın), `ringing` (seni arıyor), `active`, `ended`. `active` iken `people` aramadaki diğer herkes, `inviting` aramaya kattığın ve henüz açmamış kişidir. |
+| `lab` | `on` | Açık olan denenen özellikler. Önceki listenin yerine geçer. |
+| `rooms` | `locked` | Kilitli odaların bölge kimlikleri. Önceki listenin yerine geçer. |
+| `knock` | `id`, `room?`, `bubble?` | Biri bulunduğun odaya ya da balona girmek istiyor. |
+| `knockEnded` | `id`, `allowed`, `room?` | Kapıyı çalana ve sorulanlara: cevap verildi, süre doldu ya da kişi gitti. |
 | `caption` | `id`, `text`, `final` | Duyduğun birinin söylediği, yazıyla. |
 | `recordingAllowed` | `id`, `allow` | Kaydında bu kişinin sesi olabilir mi? |
 | `game` | `table`, `game` | Açık masadaki oyunun son hâli. |
