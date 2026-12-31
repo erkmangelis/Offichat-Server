@@ -31,7 +31,7 @@ public class VoiceTests(ServerFixture server) : IClassFixture<ServerFixture>
 
     private sealed class FakePasses : IVoicePasses
     {
-        public VoicePassMessage Create(int playerId) => new("ws://media", $"pass {playerId}");
+        public VoicePassMessage Create(int playerId) => new("ws://media", $"pass {playerId}", "key");
     }
 
     private OfficeWorld NewWorld(IVoicePasses? passes = null) =>
@@ -345,7 +345,14 @@ public class VoiceTests(ServerFixture server) : IClassFixture<ServerFixture>
     public void A_pass_names_the_person_expires_and_is_signed()
     {
         var options = new VoiceOptions { Url = "wss://media.example", ApiKey = "key", ApiSecret = "secret" };
-        var pass = new LiveKitPasses(options, _time).Create(42);
+        var passes = new LiveKitPasses(options, _time);
+        var pass = passes.Create(42);
+
+        // Everyone needs the same key, and a server that starts again takes a new one.
+        Assert.Equal(32, Convert.FromBase64String(pass.Key).Length);
+        Assert.Equal(pass.Key, passes.Create(7).Key);
+        Assert.NotEqual(pass.Key, new LiveKitPasses(options, _time).Create(42).Key);
+        Assert.DoesNotContain(pass.Key, pass.Token, StringComparison.Ordinal);
 
         Assert.Equal("wss://media.example", pass.Url);
         var parts = pass.Token.Split('.');

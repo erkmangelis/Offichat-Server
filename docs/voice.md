@@ -21,6 +21,13 @@ Kamera da böyledir, ama yakındakilerin kameraları kendiliğinden görünür: 
 odalarda ekranın üst kısmında. Arka plan istenirse kişinin kendi bilgisayarında, görüntü yola çıkmadan
 bulanıklaştırılır.
 
+## Uçtan uca şifreleme
+
+Ses, kamera ve ekran, kişinin tarayıcısında şifrelenir ve ancak dinleyenin tarayıcısında açılır. LiveKit (LiveKit Cloud
+da) yalnızca şifreli veriyi taşır; içeriği duyamaz ve göremez. Anahtarı bu sunucu üretir ve istemcilere kendi
+bağlantısından gönderir, yani bu sunucuyu yöneten kişi teknik olarak anahtara ulaşabilir. Sunucu her açıldığında yeni
+bir anahtar üretilir. Şifrelemeyi desteklemeyen çok eski tarayıcılar sesli sohbete katılamaz.
+
 ## Aramalar, duyurular ve yöneticiler
 
 - **Arama:** İki kişi nerede olurlarsa olsunlar yalnızca birbirlerini duyar; yanlarındakiler onları duymaz, onlar da
