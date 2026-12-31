@@ -51,3 +51,23 @@ public enum ChatScope
 }
 
 public enum EmoteKind { Wave, Heart, Laugh, ThumbsUp, Question, Coffee }
+
+public enum GameKind { TicTacToe, ConnectFour }
+
+public enum GamePhase
+{
+    /// <summary>For enough people, or for somebody to start.</summary>
+    Waiting,
+    Playing,
+    /// <summary>The result can be seen, and the same people can play again.</summary>
+    Over,
+}
+
+public enum GameAction
+{
+    Sit,
+    StandUp,
+    Start,
+    /// <summary>Puts a piece on <see cref="GameActionMessage.Cell"/>.</summary>
+    Place,
+}

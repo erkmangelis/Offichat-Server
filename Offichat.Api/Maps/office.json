@@ -38,6 +38,7 @@
     {"id": "kitchen", "name": "Mutfak", "x": 31, "y": 1, "width": 12, "height": 8, "private": false},
     {"id": "lounge", "name": "Dinlenme Alanı", "x": 31, "y": 19, "width": 12, "height": 8, "private": false},
     {"id": "entrance", "name": "Giriş", "x": 16, "y": 23, "width": 12, "height": 4, "private": false},
+    {"id": "games", "name": "Oyun Alanı", "x": 29, "y": 10, "width": 14, "height": 8, "private": false},
     {"id": "openOffice", "name": "Açık Ofis", "x": 1, "y": 10, "width": 42, "height": 17, "private": false}
   ],
   "objectTypes": {
@@ -55,7 +56,9 @@
     "coffeeMachine": {"width": 1, "height": 1, "solid": true, "seat": false},
     "fridge": {"width": 1, "height": 1, "solid": true, "seat": false},
     "waterCooler": {"width": 1, "height": 1, "solid": true, "seat": false},
-    "rug": {"width": 6, "height": 5, "solid": false, "seat": false}
+    "rug": {"width": 6, "height": 5, "solid": false, "seat": false},
+    "ticTacToeTable": {"width": 2, "height": 1, "solid": true, "seat": false, "game": "ticTacToe"},
+    "connectFourTable": {"width": 2, "height": 1, "solid": true, "seat": false, "game": "connectFour"}
   },
   "objects": [
     {"type": "meetingTable", "x": 4, "y": 4, "facing": "down"},
@@ -142,7 +145,13 @@
     {"type": "armchair", "x": 33, "y": 23, "facing": "right"},
     {"type": "armchair", "x": 41, "y": 23, "facing": "left"},
     {"type": "plant", "x": 18, "y": 26, "facing": "down"},
-    {"type": "plant", "x": 25, "y": 26, "facing": "down"}
+    {"type": "plant", "x": 25, "y": 26, "facing": "down"},
+    {"type": "ticTacToeTable", "x": 31, "y": 12, "facing": "down"},
+    {"type": "chair", "x": 30, "y": 12, "facing": "right"},
+    {"type": "chair", "x": 33, "y": 12, "facing": "left"},
+    {"type": "connectFourTable", "x": 37, "y": 12, "facing": "down"},
+    {"type": "chair", "x": 36, "y": 12, "facing": "right"},
+    {"type": "chair", "x": 39, "y": 12, "facing": "left"}
   ],
   "spawns": [
     {"x": 20, "y": 25},

@@ -20,6 +20,9 @@ namespace Offichat.Application.Protocol;
 [JsonDerivedType(typeof(SendCaptionMessage), "caption")]
 [JsonDerivedType(typeof(RecordMessage), "record")]
 [JsonDerivedType(typeof(AllowRecordingMessage), "allowRecording")]
+[JsonDerivedType(typeof(OpenTableMessage), "openTable")]
+[JsonDerivedType(typeof(CloseTableMessage), "closeTable")]
+[JsonDerivedType(typeof(GameActionMessage), "play")]
 [JsonDerivedType(typeof(PingMessage), "ping")]
 public abstract record ClientMessage;
 
@@ -67,6 +70,14 @@ public sealed record RecordMessage(bool On) : ClientMessage;
 
 /// <summary>Whether that recorder may keep the sender's voice. Nobody is recorded before they allow it.</summary>
 public sealed record AllowRecordingMessage(int Id, bool Allow) : ClientMessage;
+
+/// <summary>Watches the game on this map object. Answered with a <see cref="GameMessage"/>.</summary>
+public sealed record OpenTableMessage(int Table) : ClientMessage;
+
+public sealed record CloseTableMessage : ClientMessage;
+
+/// <summary>At the table that is open. Which fields are needed depends on the action.</summary>
+public sealed record GameActionMessage(GameAction Action, int? Cell = null) : ClientMessage;
 
 /// <summary>Asks for a <see cref="PongMessage"/> with the same id, to measure the connection.</summary>
 public sealed record PingMessage(int Id) : ClientMessage;

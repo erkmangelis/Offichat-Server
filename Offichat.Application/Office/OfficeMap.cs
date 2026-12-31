@@ -7,7 +7,8 @@ namespace Offichat.Application.Office;
 /// <summary>An area of the map, in tiles. What is said in a private zone stays in it.</summary>
 public sealed record Zone(string Id, string Name, int X, int Y, int Width, int Height, bool Private);
 
-public sealed record ObjectType(int Width, int Height, bool Solid, bool Seat = false);
+/// <summary>Where <see cref="Game"/> is set, people near the object can play it.</summary>
+public sealed record ObjectType(int Width, int Height, bool Solid, bool Seat = false, GameKind? Game = null);
 
 public sealed record MapObject(string Type, int X, int Y, Facing Facing = Facing.Down);
 

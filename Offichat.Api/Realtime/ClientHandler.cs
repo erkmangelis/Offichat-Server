@@ -171,6 +171,18 @@ public sealed class ClientHandler(
                 world.AllowRecording(playerId, connection, allow.Id, allow.Allow);
                 break;
 
+            case OpenTableMessage open:
+                world.OpenTable(playerId, connection, open.Table);
+                break;
+
+            case CloseTableMessage:
+                world.CloseTable(playerId, connection);
+                break;
+
+            case GameActionMessage action:
+                world.PlayGame(playerId, connection, action);
+                break;
+
             case HangUpMessage:
                 world.HangUp(playerId, connection);
                 break;
