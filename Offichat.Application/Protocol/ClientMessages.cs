@@ -12,6 +12,11 @@ namespace Offichat.Application.Protocol;
 [JsonDerivedType(typeof(UpdateProfileMessage), "profile")]
 [JsonDerivedType(typeof(SendEmoteMessage), "emote")]
 [JsonDerivedType(typeof(SetVoiceMessage), "voice")]
+[JsonDerivedType(typeof(StartCallMessage), "call")]
+[JsonDerivedType(typeof(AnswerCallMessage), "answer")]
+[JsonDerivedType(typeof(HangUpMessage), "hangUp")]
+[JsonDerivedType(typeof(AnnounceMessage), "announce")]
+[JsonDerivedType(typeof(ModerateMessage), "moderate")]
 [JsonDerivedType(typeof(PingMessage), "ping")]
 public abstract record ClientMessage;
 
@@ -34,6 +39,20 @@ public sealed record SendEmoteMessage(EmoteKind Emote) : ClientMessage;
 
 /// <summary>Leaving <see cref="VoiceState.Off"/> is answered with a <see cref="VoicePassMessage"/>.</summary>
 public sealed record SetVoiceMessage(VoiceState State) : ClientMessage;
+
+/// <summary>Calls one person, wherever they are. What happens next arrives as <see cref="CallMessage"/>.</summary>
+public sealed record StartCallMessage(int To) : ClientMessage;
+
+public sealed record AnswerCallMessage(bool Accept) : ClientMessage;
+
+/// <summary>Ends a call, also one that nobody has answered yet.</summary>
+public sealed record HangUpMessage : ClientMessage;
+
+/// <summary>Only for admins: while it is on, everyone in voice hears the sender.</summary>
+public sealed record AnnounceMessage(bool On) : ClientMessage;
+
+/// <summary>Only for admins, and not about other admins.</summary>
+public sealed record ModerateMessage(int Id, ModerationAction Action) : ClientMessage;
 
 /// <summary>Asks for a <see cref="PongMessage"/> with the same id, to measure the connection.</summary>
 public sealed record PingMessage(int Id) : ClientMessage;

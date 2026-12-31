@@ -31,6 +31,11 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 | `profile` | `displayName`, `jobTitle`, `statusMessage`, `appearance` | Kalıcı olarak saklanır. |
 | `emote` | `emote` | `wave`, `heart`, `laugh`, `thumbsUp`, `question`, `coffee`. |
 | `voice` | `state` | `off`, `muted`, `live`, `deafened`. `off` durumundan çıkana `voicePass` gönderilir. |
+| `call` | `to` | Birini arar; nerede olduğu fark etmez. |
+| `answer` | `accept` | Gelen aramayı açar ya da reddeder. |
+| `hangUp` | | Aramayı bitirir; henüz açılmamış olanı da. |
+| `announce` | `on` | Yalnızca yöneticiler: açıkken sesli sohbetteki herkes duyar. |
+| `moderate` | `id`, `action` | Yalnızca yöneticiler: `mute`, `unmute`, `remove`. |
 | `ping` | `id` | Bağlantıyı ölçer. Kişiyi etkin saymaz. |
 
 `facing`: `down`, `up`, `left`, `right`. `pose`: `idle`, `walk`, `sit`.
@@ -47,8 +52,9 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 | `chat` | `from`, `name`, `scope`, `text`, `at`, `to?` | Gönderen de kendi mesajını buradan alır. |
 | `emote` | `id`, `emote` | |
 | `voicePass` | `url`, `token` | Ses sunucusuna (LiveKit) giriş izni. |
-| `hearing` | `people: [{id, volume, pan}]` | Sesli sohbette duyabildiğin ve seni duyabilen herkes; `volume` 0 ile 1 arasıdır; `pan` -1 (solunda) ile 1 (sağında) arasıdır. Önceki listenin yerine geçer. |
-| `error` | `code` | `rate_limited`, `invalid_message`, `invalid_profile`, `message_too_long`, `player_offline`, `voice_unavailable`. |
+| `hearing` | `people: [{id, volume, pan}]`, `heardBy: [id]` | `people`: sesli sohbette duyabildiğin herkes; `heardBy`: seni duyabilenler. İstemci sesini yalnızca onlara verir. `volume` 0 ile 1 arasıdır; `pan` -1 (solunda) ile 1 (sağında) arasıdır. Önceki listelerin yerine geçer. |
+| `call` | `state`, `with` | `with` ile aramanın durumu: `calling` (aradın), `ringing` (seni arıyor), `active`, `ended`. |
+| `error` | `code` | `rate_limited`, `invalid_message`, `invalid_profile`, `message_too_long`, `player_offline`, `voice_unavailable`, `person_busy`, `call_declined`, `call_missed`, `not_allowed`. |
 | `pong` | `id`, `queued`, `server: {uptime, messagesIn, messagesOut, bytesIn, bytesOut}` | `ping` yanıtı. `queued`: bu istemciye gönderilmeyi bekleyen mesaj sayısı. `server`: sunucu açıldığından beri bütün istemcilerin toplamı; `uptime` saniyedir. |
 
 ### Kapanış kodları
@@ -59,6 +65,7 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 | 4002 | Protokol sürümü desteklenmiyor | Güncelleme iste |
 | 4003 | Hesap başka cihazda açıldı | Giriş ekranına dön, yeniden bağlanma |
 | 4004 | İstemci mesajlara yetişemedi | Yeniden bağlan |
+| 4005 | Bir yönetici ofisten çıkardı | Giriş ekranına dön, yeniden bağlanma |
 | diğer | Ağ sorunu ya da sunucu kapanışı | Artan aralıklarla yeniden bağlan |
 
 ## Kim kimi duyar?

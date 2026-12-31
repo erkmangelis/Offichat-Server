@@ -19,6 +19,27 @@ public enum VoiceState
     Deafened,
 }
 
+/// <summary>How a call looks to the person who gets the message.</summary>
+public enum CallState
+{
+    /// <summary>There is no call, or not any more.</summary>
+    Ended,
+    /// <summary>We called, and they have not answered yet.</summary>
+    Calling,
+    /// <summary>They called, and we have not answered yet.</summary>
+    Ringing,
+    Active,
+}
+
+public enum ModerationAction
+{
+    /// <summary>Nobody gets this person's sound, camera or screen until <see cref="Unmute"/>.</summary>
+    Mute,
+    Unmute,
+    /// <summary>Out of the office, and not back in for some minutes.</summary>
+    Remove,
+}
+
 public enum ChatScope
 {
     /// <summary>People close by, or everyone in the same private room.</summary>

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Offichat.Application.Accounts;
 
 /// <summary>What other people see about someone.</summary>
@@ -6,7 +8,12 @@ public sealed record Profile(
     string DisplayName,
     string JobTitle,
     string StatusMessage,
-    Appearance Appearance);
+    Appearance Appearance)
+{
+    /// <summary>What they sign in with. Only for the server itself.</summary>
+    [JsonIgnore]
+    public string Username { get; init; } = "";
+}
 
 public sealed record SignedIn(string Token, DateTime ExpiresAt, Profile Profile);
 

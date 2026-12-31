@@ -15,6 +15,19 @@ public sealed class OfficeOptions
     /// <summary>Someone who does nothing for this long is shown as away. They are never disconnected for it.</summary>
     public TimeSpan AwayAfter { get; set; } = TimeSpan.FromMinutes(5);
 
+    /// <summary>The usernames of the people who may announce, mute and remove, with commas in between.</summary>
+    public string Admins { get; set; } = "";
+
+    /// <summary>An unanswered call rings this long.</summary>
+    public TimeSpan RingFor { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>Someone whom an admin removed can't come back for this long.</summary>
+    public TimeSpan RemovedFor { get; set; } = TimeSpan.FromMinutes(10);
+
     public int ChatHistorySize { get; set; } = 50;
     public int ChatMaxLength { get; set; } = 500;
+
+    public bool IsAdmin(string username) => Admins
+        .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+        .Contains(username, StringComparer.OrdinalIgnoreCase);
 }

@@ -68,7 +68,15 @@ public sealed class ClientHandler(
         var profile = await scope.ServiceProvider.GetRequiredService<IAccountService>()
             .AuthenticateAsync(hello.Token, timeout.Token);
         if (profile is null)
+        {
             connection.Close(CloseCodes.Unauthorized);
+            return null;
+        }
+        if (world.IsRemoved(profile.PlayerId))
+        {
+            connection.Close(CloseCodes.Removed);
+            return null;
+        }
         return profile;
     }
 
@@ -118,7 +126,7 @@ public sealed class ClientHandler(
                 break;
 
             case SendChatMessage or SendEmoteMessage or SetPresenceMessage or SetVoiceMessage
-                or UpdateProfileMessage
+                or UpdateProfileMessage or StartCallMessage or AnnounceMessage or ModerateMessage
                 when !limits.Social.TryTake():
                 SendError(connection, ErrorCodes.RateLimited);
                 break;
@@ -138,6 +146,26 @@ public sealed class ClientHandler(
 
             case SetVoiceMessage voice:
                 world.SetVoice(playerId, connection, voice.State);
+                break;
+
+            case StartCallMessage call:
+                world.Call(playerId, connection, call.To);
+                break;
+
+            case AnswerCallMessage answer:
+                world.AnswerCall(playerId, connection, answer.Accept);
+                break;
+
+            case HangUpMessage:
+                world.HangUp(playerId, connection);
+                break;
+
+            case AnnounceMessage announce:
+                world.Announce(playerId, connection, announce.On);
+                break;
+
+            case ModerateMessage moderate:
+                world.Moderate(playerId, connection, moderate.Id, moderate.Action);
                 break;
 
             case UpdateProfileMessage update:

@@ -20,6 +20,9 @@ public sealed class OfficeWorld(
     private readonly Lock _lock = new();
     private readonly Dictionary<int, Occupant> _occupants = [];
     private readonly Dictionary<int, (float X, float Y)> _lastPositions = [];
+    // Both by player id, so that signing in again doesn't undo them.
+    private readonly HashSet<int> _muted = [];
+    private readonly Dictionary<int, long> _removedAt = [];
     private int _nextSpawn;
     private bool _hearingMayHaveChanged;
 
@@ -45,6 +48,7 @@ public sealed class OfficeWorld(
             if (_occupants.TryGetValue(profile.PlayerId, out var occupant))
             {
                 occupant.Link.Close(CloseCodes.SignedInElsewhere);
+                EndCall(occupant);
                 occupant.Link = link;
                 occupant.Profile = profile;
                 occupant.LeaveVoice();
@@ -55,7 +59,11 @@ public sealed class OfficeWorld(
             else
             {
                 var (x, y) = ChooseStart(profile.PlayerId);
-                occupant = new Occupant(profile, link, x, y, NewMoveBudget(), time.GetTimestamp());
+                occupant = new Occupant(profile, link, x, y, NewMoveBudget(), time.GetTimestamp())
+                {
+                    IsAdmin = options.IsAdmin(profile.Username),
+                    IsMuted = _muted.Contains(profile.PlayerId),
+                };
                 _occupants.Add(profile.PlayerId, occupant);
                 Broadcast(new JoinedMessage(occupant.State), except: profile.PlayerId);
             }
@@ -76,12 +84,22 @@ public sealed class OfficeWorld(
     {
         lock (_lock)
         {
-            if (!TryGet(playerId, link, out var occupant))
-                return;
-            _occupants.Remove(playerId);
-            _lastPositions[playerId] = (occupant.X, occupant.Y);
-            _hearingMayHaveChanged = true;
-            Broadcast(new LeftMessage(playerId));
+            if (TryGet(playerId, link, out var occupant))
+                TakeOut(occupant);
+        }
+    }
+
+    /// <summary>Whether an admin removed this person a short time ago.</summary>
+    public bool IsRemoved(int playerId)
+    {
+        lock (_lock)
+        {
+            if (!_removedAt.TryGetValue(playerId, out var removedAt))
+                return false;
+            if (time.GetElapsedTime(removedAt) < options.RemovedFor)
+                return true;
+            _removedAt.Remove(playerId);
+            return false;
         }
     }
 
@@ -124,6 +142,7 @@ public sealed class OfficeWorld(
                 Broadcast(new MovesMessage(moves));
                 _hearingMayHaveChanged = true;
             }
+            StopRinging();
             if (_hearingMayHaveChanged)
                 SendHearing();
         }
@@ -220,9 +239,134 @@ public sealed class OfficeWorld(
             if (occupant.Voice == VoiceState.Off)
                 Send(occupant, voicePasses.Create(playerId));
             if (state == VoiceState.Off)
+            {
+                EndCall(occupant);
                 occupant.LeaveVoice();
+            }
             else
                 occupant.Voice = state;
+            _hearingMayHaveChanged = true;
+            Broadcast(new PlayerUpdatedMessage(occupant.State));
+        }
+    }
+
+    /// <summary>Nobody else hears a call, and the two don't hear the people around them.</summary>
+    public void Call(int playerId, IClientLink link, int to)
+    {
+        lock (_lock)
+        {
+            if (!TryGet(playerId, link, out var caller))
+                return;
+            Touch(caller);
+            if (voicePasses is null)
+            {
+                Send(caller, new ErrorMessage(ErrorCodes.VoiceUnavailable));
+                return;
+            }
+            if (to == playerId || !_occupants.TryGetValue(to, out var receiver))
+            {
+                Send(caller, new ErrorMessage(ErrorCodes.PlayerOffline));
+                return;
+            }
+            if (caller.Partner is not null)
+                return;
+            if (receiver.Partner is not null || receiver.Presence == Presence.Busy)
+            {
+                Send(caller, new ErrorMessage(ErrorCodes.PersonBusy));
+                return;
+            }
+
+            caller.RingingSince = time.GetTimestamp();
+            SetCall(caller, CallState.Calling, receiver);
+            SetCall(receiver, CallState.Ringing, caller);
+        }
+    }
+
+    public void AnswerCall(int playerId, IClientLink link, bool accept)
+    {
+        lock (_lock)
+        {
+            if (!TryGet(playerId, link, out var occupant) || occupant.Call != CallState.Ringing)
+                return;
+            Touch(occupant);
+            var caller = occupant.Partner!;
+            if (!accept)
+            {
+                EndCall(occupant);
+                Send(caller, new ErrorMessage(ErrorCodes.CallDeclined));
+                return;
+            }
+
+            foreach (var (one, other) in new[] { (caller, occupant), (occupant, caller) })
+            {
+                SetCall(one, CallState.Active, other);
+                Broadcast(new PlayerUpdatedMessage(one.State));
+            }
+            _hearingMayHaveChanged = true;
+        }
+    }
+
+    public void HangUp(int playerId, IClientLink link)
+    {
+        lock (_lock)
+        {
+            if (!TryGet(playerId, link, out var occupant))
+                return;
+            Touch(occupant);
+            EndCall(occupant);
+        }
+    }
+
+    public void Announce(int playerId, IClientLink link, bool on)
+    {
+        lock (_lock)
+        {
+            if (!TryGet(playerId, link, out var occupant))
+                return;
+            Touch(occupant);
+            if (!occupant.IsAdmin)
+            {
+                Send(occupant, new ErrorMessage(ErrorCodes.NotAllowed));
+                return;
+            }
+            if (occupant.IsAnnouncing == on || occupant.Voice == VoiceState.Off)
+                return;
+            occupant.IsAnnouncing = on;
+            _hearingMayHaveChanged = true;
+            Broadcast(new PlayerUpdatedMessage(occupant.State));
+        }
+    }
+
+    public void Moderate(int playerId, IClientLink link, int target, ModerationAction action)
+    {
+        lock (_lock)
+        {
+            if (!TryGet(playerId, link, out var admin))
+                return;
+            Touch(admin);
+            if (!_occupants.TryGetValue(target, out var occupant))
+            {
+                Send(admin, new ErrorMessage(ErrorCodes.PlayerOffline));
+                return;
+            }
+            if (!admin.IsAdmin || occupant.IsAdmin)
+            {
+                Send(admin, new ErrorMessage(ErrorCodes.NotAllowed));
+                return;
+            }
+
+            if (action == ModerationAction.Remove)
+            {
+                _removedAt[target] = time.GetTimestamp();
+                TakeOut(occupant);
+                occupant.Link.Close(CloseCodes.Removed);
+                return;
+            }
+            occupant.IsMuted = action == ModerationAction.Mute;
+            if (occupant.IsMuted)
+                _muted.Add(target);
+            else
+                _muted.Remove(target);
             _hearingMayHaveChanged = true;
             Broadcast(new PlayerUpdatedMessage(occupant.State));
         }
@@ -267,18 +411,35 @@ public sealed class OfficeWorld(
         var inVoice = _occupants.Values.Where(o => o.Voice != VoiceState.Off).ToList();
         foreach (var listener in inVoice)
         {
-            // A deafened person stays out of every list, so nobody sends them sound for nothing.
-            List<HeardPerson> heard = listener.Voice == VoiceState.Deafened
-                ? []
-                : [.. inVoice
-                    .Where(o => o != listener && o.Voice != VoiceState.Deafened && CanHear(o, listener))
-                    .Select(o => new HeardPerson(o.Profile.PlayerId, VolumeBetween(o, listener), PanOf(o, listener)))];
-            if (listener.Heard is not null && listener.Heard.SequenceEqual(heard))
+            List<HeardPerson> heard = [.. inVoice.Where(o => HearsVoice(o, listener)).Select(o => HeardBy(listener, o))];
+            List<int> heardBy = [.. inVoice.Where(o => HearsVoice(listener, o)).Select(o => o.Profile.PlayerId)];
+            if (listener.LastHearing is { } last && last.People.SequenceEqual(heard) && last.HeardBy.SequenceEqual(heardBy))
                 continue;
-            listener.Heard = heard;
-            Send(listener, new HearingMessage(heard));
+            listener.LastHearing = new HearingMessage(heard, heardBy);
+            Send(listener, listener.LastHearing);
         }
     }
+
+    /// <summary>For two people who are both in voice.</summary>
+    private bool HearsVoice(Occupant speaker, Occupant listener)
+    {
+        // A deafened person stays out of every list, so nobody sends them sound for nothing.
+        if (speaker == listener || speaker.Voice == VoiceState.Deafened || listener.Voice == VoiceState.Deafened)
+            return false;
+        if (speaker.IsMuted)
+            return false;
+        if (speaker.IsAnnouncing)
+            return true;
+        if (speaker.Call == CallState.Active || listener.Call == CallState.Active)
+            return speaker.Partner == listener && speaker.Call == CallState.Active;
+        return CanHear(speaker, listener);
+    }
+
+    private HeardPerson HeardBy(Occupant listener, Occupant speaker) =>
+        speaker.IsAnnouncing || speaker.Call == CallState.Active
+            ? new HeardPerson(speaker.Profile.PlayerId, 1, 0)
+            : new HeardPerson(
+                speaker.Profile.PlayerId, VolumeBetween(speaker, listener), PanOf(speaker, listener));
 
     /// <summary>For two people who can hear each other. In steps, so that few messages are needed.</summary>
     private float VolumeBetween(Occupant one, Occupant other)
@@ -308,6 +469,49 @@ public sealed class OfficeWorld(
 
     private Zone? PrivateRoomOf(Occupant occupant) =>
         map.ZoneAt(occupant.X, occupant.Y) is { Private: true } zone ? zone : null;
+
+    private static void SetCall(Occupant occupant, CallState state, Occupant partner)
+    {
+        occupant.Call = state;
+        occupant.Partner = state == CallState.Ended ? null : partner;
+        Send(occupant, new CallMessage(state, partner.Profile.PlayerId));
+    }
+
+    /// <summary>Does nothing for someone who isn't in a call.</summary>
+    private void EndCall(Occupant occupant)
+    {
+        if (occupant.Partner is not { } partner)
+            return;
+        var wasActive = occupant.Call == CallState.Active;
+        SetCall(occupant, CallState.Ended, partner);
+        SetCall(partner, CallState.Ended, occupant);
+        if (!wasActive)
+            return;
+        _hearingMayHaveChanged = true;
+        Broadcast(new PlayerUpdatedMessage(occupant.State));
+        Broadcast(new PlayerUpdatedMessage(partner.State));
+    }
+
+    private void StopRinging()
+    {
+        foreach (var caller in _occupants.Values)
+        {
+            if (caller.Call != CallState.Calling || time.GetElapsedTime(caller.RingingSince) < options.RingFor)
+                continue;
+            EndCall(caller);
+            Send(caller, new ErrorMessage(ErrorCodes.CallMissed));
+        }
+    }
+
+    private void TakeOut(Occupant occupant)
+    {
+        var playerId = occupant.Profile.PlayerId;
+        EndCall(occupant);
+        _occupants.Remove(playerId);
+        _lastPositions[playerId] = (occupant.X, occupant.Y);
+        _hearingMayHaveChanged = true;
+        Broadcast(new LeftMessage(playerId));
+    }
 
     private bool IsAllowed(Occupant occupant, MoveMessage move)
     {
@@ -385,7 +589,15 @@ public sealed class OfficeWorld(
         public bool IsAutoAway { get; set; }
         public VoiceState Voice { get; set; }
         /// <summary>What the last hearing message said, or null when none was sent since joining voice.</summary>
-        public IReadOnlyList<HeardPerson>? Heard { get; set; }
+        public HearingMessage? LastHearing { get; set; }
+        public CallState Call { get; set; }
+        /// <summary>The other person of a call, from the first ring on.</summary>
+        public Occupant? Partner { get; set; }
+        public long RingingSince { get; set; }
+        public bool IsAdmin { get; init; }
+        public bool IsAnnouncing { get; set; }
+        /// <summary>By an admin.</summary>
+        public bool IsMuted { get; set; }
         public bool Moved { get; set; }
         public long LastActive { get; set; } = now;
         public TokenBucket MoveBudget { get; } = moveBudget;
@@ -393,11 +605,13 @@ public sealed class OfficeWorld(
         public void LeaveVoice()
         {
             Voice = VoiceState.Off;
-            Heard = null;
+            LastHearing = null;
+            IsAnnouncing = false;
         }
 
         public PlayerState State => new(
             Profile.PlayerId, Profile.DisplayName, Profile.JobTitle, Profile.StatusMessage,
-            Profile.Appearance, Presence, X, Y, Facing, Pose, Voice);
+            Profile.Appearance, Presence, X, Y, Facing, Pose, Voice,
+            Call == CallState.Active, IsAnnouncing, IsMuted, IsAdmin);
     }
 }
