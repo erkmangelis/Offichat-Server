@@ -103,6 +103,9 @@ public sealed class TestClient(WebSocket socket) : IDisposable
     public Task LeaveAsync() =>
         socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, CancellationToken.None);
 
+    /// <summary>Breaks the connection, like a phone that goes out of reach.</summary>
+    public void Abort() => socket.Abort();
+
     public void Dispose() => socket.Dispose();
 
     private async Task<ServerMessage?> ReceiveAsync()

@@ -21,6 +21,14 @@ public class OfficeMapTests
     }
 
     [Fact]
+    public void People_start_outside_and_walk_to_the_entrance()
+    {
+        Assert.All(_map.Spawns, s => Assert.True(_map.IsOutside(_map.CenterOf(s).X, _map.CenterOf(s).Y)));
+        Assert.True(_map.HasDoor);
+        Assert.All(_map.Arrivals!, a => Assert.Equal("entrance", _map.ZoneAt(_map.CenterOf(a).X, _map.CenterOf(a).Y)?.Id));
+    }
+
+    [Fact]
     public void Private_rooms_do_not_overlap()
     {
         var privateZones = _map.Zones.Where(z => z.Private).ToList();

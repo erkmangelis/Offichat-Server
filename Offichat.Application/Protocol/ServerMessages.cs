@@ -61,7 +61,8 @@ public sealed record MoveState(int Id, float X, float Y, Facing Facing, Pose Pos
 
 /// <summary>
 /// Answers a hello. <see cref="Players"/> includes the person who joined. Speed and radius are in pixels.
-/// <see cref="Voice"/> tells whether this server offers voice.
+/// <see cref="Voice"/> tells whether this server offers voice. People come in through the door, and their client
+/// then walks them to the tile <see cref="WalkTo"/>, which is where they were before or the entrance.
 /// </summary>
 public sealed record WelcomeMessage(
     int SelfId,
@@ -72,11 +73,15 @@ public sealed record WelcomeMessage(
     IReadOnlyList<ChatMessage> History,
     bool Voice,
     IReadOnlyList<LabFeature> Lab,
-    IReadOnlyList<string> LockedRooms) : ServerMessage;
+    IReadOnlyList<string> LockedRooms,
+    IReadOnlyList<string> TextChannels,
+    TilePoint? WalkTo = null) : ServerMessage;
 
-public sealed record JoinedMessage(PlayerState Player) : ServerMessage;
+/// <summary><see cref="Back"/> is true for someone who lost the connection a moment ago and goes on in place.</summary>
+public sealed record JoinedMessage(PlayerState Player, bool Back = false) : ServerMessage;
 
-public sealed record LeftMessage(int Id) : ServerMessage;
+/// <summary><see cref="Lost"/> is true when the connection broke, and false when the person left.</summary>
+public sealed record LeftMessage(int Id, bool Lost = false) : ServerMessage;
 
 /// <summary>Everyone who moved since the last tick.</summary>
 public sealed record MovesMessage(IReadOnlyList<MoveState> Moves) : ServerMessage;
@@ -84,14 +89,18 @@ public sealed record MovesMessage(IReadOnlyList<MoveState> Moves) : ServerMessag
 /// <summary>The server refused a move; the client must go back to this position.</summary>
 public sealed record CorrectMessage(float X, float Y) : ServerMessage;
 
-/// <summary>The name is included so that history still reads correctly after the sender leaves.</summary>
+/// <summary>
+/// The name is included so that history still reads correctly after the sender leaves. <see cref="Channel"/> is
+/// one of <see cref="WelcomeMessage.TextChannels"/>, or null for the first one. Only office messages have one.
+/// </summary>
 public sealed record ChatMessage(
     int From,
     string Name,
     ChatScope Scope,
     string Text,
     DateTime At,
-    int? To = null) : ServerMessage;
+    int? To = null,
+    string? Channel = null) : ServerMessage;
 
 public sealed record PlayerUpdatedMessage(PlayerState Player) : ServerMessage;
 

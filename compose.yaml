@@ -30,6 +30,7 @@ services:
       Office__Admins: ${ADMINS:-}
       # Ways of talking that start switched off, like "shout,bubbles". Admins can switch them in the office.
       Office__LabOff: ${LAB_OFF:-}
+      Office__TextChannels: ${TEXT_CHANNELS:-genel, tasarım, kahve-molası}
     volumes:
       # The browser build of the client. An empty folder is fine; the server then has no web page.
       - ./web:/app/wwwroot:ro

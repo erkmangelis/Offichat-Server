@@ -29,7 +29,11 @@
     "#.............................;;;;;;;;;;;;;#",
     "#.............................#;;;;;;;;;;;;#",
     "#.............................#;;;;;;;;;;;;#",
-    "############################################"
+    "#####################..#####################",
+    "#####################..#####################",
+    "____________________________________________",
+    "____________________________________________",
+    "____________________________________________"
   ],
   "zones": [
     {"id": "meetingA", "name": "Toplantı Odası A", "x": 1, "y": 1, "width": 11, "height": 8, "private": true},
@@ -40,7 +44,8 @@
     {"id": "lounge", "name": "Dinlenme Alanı", "x": 31, "y": 19, "width": 12, "height": 8, "private": false},
     {"id": "entrance", "name": "Giriş", "x": 16, "y": 23, "width": 12, "height": 4, "private": false},
     {"id": "games", "name": "Oyun Alanı", "x": 29, "y": 10, "width": 14, "height": 8, "private": false},
-    {"id": "openOffice", "name": "Açık Ofis", "x": 1, "y": 10, "width": 42, "height": 17, "private": false}
+    {"id": "openOffice", "name": "Açık Ofis", "x": 1, "y": 10, "width": 42, "height": 17, "private": false},
+    {"id": "outside", "name": "Dışarısı", "x": 0, "y": 27, "width": 44, "height": 5, "private": false}
   ],
   "objectTypes": {
     "chair": {"width": 1, "height": 1, "solid": false, "seat": true},
@@ -57,6 +62,8 @@
     "coffeeMachine": {"width": 1, "height": 1, "solid": true, "seat": false},
     "fridge": {"width": 1, "height": 1, "solid": true, "seat": false},
     "waterCooler": {"width": 1, "height": 1, "solid": true, "seat": false},
+    "door": {"width": 2, "height": 2, "solid": false, "seat": false},
+    "doormat": {"width": 2, "height": 1, "solid": false, "seat": false},
     "rug": {"width": 6, "height": 5, "solid": false, "seat": false},
     "stage": {"width": 4, "height": 2, "solid": false, "seat": false},
     "ticTacToeTable": {"width": 2, "height": 1, "solid": true, "seat": false, "game": "ticTacToe"},
@@ -162,9 +169,19 @@
     {"type": "pongTable", "x": 31, "y": 16, "facing": "down"},
     {"type": "drawingBoard", "x": 36, "y": 16, "facing": "down"},
     {"type": "tagFlag", "x": 34, "y": 14, "facing": "down"},
-    {"type": "arcade", "x": 42, "y": 14, "facing": "down"}
+    {"type": "arcade", "x": 42, "y": 14, "facing": "down"},
+    {"type": "door", "x": 21, "y": 27, "facing": "down"},
+    {"type": "doormat", "x": 21, "y": 26, "facing": "down"},
+    {"type": "plant", "x": 19, "y": 29, "facing": "down"},
+    {"type": "plant", "x": 24, "y": 29, "facing": "down"}
   ],
   "spawns": [
+    {"x": 21, "y": 31},
+    {"x": 22, "y": 31},
+    {"x": 20, "y": 31},
+    {"x": 23, "y": 31}
+  ],
+  "arrivals": [
     {"x": 20, "y": 25},
     {"x": 22, "y": 25},
     {"x": 21, "y": 24},
