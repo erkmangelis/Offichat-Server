@@ -15,22 +15,33 @@ public sealed class ChatHistory(OffichatDbContext db) : IChatHistory
             SenderPlayerId = message.From,
             SenderName = message.Name,
             Message = message.Text,
-            Type = ChatLog.GlobalType,
+            Type = TypeOf(message.Channel),
             Timestamp = message.At,
         });
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task<IReadOnlyList<ChatMessage>> RecentAsync(int count, CancellationToken ct)
+    public async Task<IReadOnlyList<ChatMessage>> RecentAsync(
+        IReadOnlyList<string> channels, int count, CancellationToken ct)
     {
-        var logs = await db.ChatLogs
-            .AsNoTracking()
-            .Where(l => l.Type == ChatLog.GlobalType)
-            .OrderByDescending(l => l.Id)
-            .Take(count)
-            .ToListAsync(ct);
-        logs.Reverse();
-        return [.. logs.Select(l =>
-            new ChatMessage(l.SenderPlayerId, l.SenderName, ChatScope.Office, l.Message, l.Timestamp))];
+        var logs = new List<ChatLog>();
+        for (var i = 0; i < channels.Count; i++)
+        {
+            var type = TypeOf(i == 0 ? null : channels[i]);
+            logs.AddRange(await db.ChatLogs
+                .AsNoTracking()
+                .Where(l => l.Type == type)
+                .OrderByDescending(l => l.Id)
+                .Take(count)
+                .ToListAsync(ct));
+        }
+        return [.. logs.OrderBy(l => l.Id).Select(l => new ChatMessage(
+            l.SenderPlayerId, l.SenderName, ChatScope.Office, l.Message, l.Timestamp, Channel: ChannelOf(l.Type)))];
     }
+
+    private static string TypeOf(string? channel) =>
+        channel is null ? ChatLog.GlobalType : ChatLog.ChannelPrefix + channel;
+
+    private static string? ChannelOf(string type) =>
+        type == ChatLog.GlobalType ? null : type[ChatLog.ChannelPrefix.Length..];
 }

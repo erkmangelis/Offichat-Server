@@ -24,6 +24,7 @@ public sealed class OfficeMap
 {
     private const char Wall = '#';
     private const char Void = ' ';
+    private const string OutsideZone = "outside";
 
     private readonly bool[] _solid;
 
@@ -35,7 +36,8 @@ public sealed class OfficeMap
         IReadOnlyList<Zone> zones,
         IReadOnlyDictionary<string, ObjectType> objectTypes,
         IReadOnlyList<MapObject> objects,
-        IReadOnlyList<TilePoint> spawns)
+        IReadOnlyList<TilePoint> spawns,
+        IReadOnlyList<TilePoint>? arrivals = null)
     {
         Name = name;
         TileSize = tileSize;
@@ -44,6 +46,7 @@ public sealed class OfficeMap
         ObjectTypes = objectTypes;
         Objects = objects;
         Spawns = spawns;
+        Arrivals = arrivals;
 
         if (tileSize <= 0 || rows.Count == 0 || rows.Any(r => r.Length != rows[0].Length))
             throw new InvalidDataException("Every map row must have the same length.");
@@ -54,7 +57,7 @@ public sealed class OfficeMap
         Width = rows[0].Length;
         _solid = BuildSolidGrid();
 
-        if (spawns.FirstOrDefault(s => IsSolidTile(s.X, s.Y)) is { } blocked)
+        if (spawns.Concat(arrivals ?? []).FirstOrDefault(s => IsSolidTile(s.X, s.Y)) is { } blocked)
             throw new InvalidDataException($"Spawn point {blocked.X},{blocked.Y} is blocked.");
     }
 
@@ -64,10 +67,14 @@ public sealed class OfficeMap
     public IReadOnlyList<Zone> Zones { get; }
     public IReadOnlyDictionary<string, ObjectType> ObjectTypes { get; }
     public IReadOnlyList<MapObject> Objects { get; }
+    /// <summary>Where people appear. With <see cref="Arrivals"/> this is outside, in front of the door.</summary>
     public IReadOnlyList<TilePoint> Spawns { get; }
+    /// <summary>Where new people walk to after coming in through the door. Null for a map without a door.</summary>
+    public IReadOnlyList<TilePoint>? Arrivals { get; }
 
     [JsonIgnore] public int Width { get; }
     [JsonIgnore] public int Height { get; }
+    [JsonIgnore] public bool HasDoor => Arrivals is { Count: > 0 };
 
     public static OfficeMap Load(string path)
     {
@@ -103,6 +110,11 @@ public sealed class OfficeMap
         return Zones.FirstOrDefault(z =>
             tileX >= z.X && tileX < z.X + z.Width && tileY >= z.Y && tileY < z.Y + z.Height);
     }
+
+    public bool IsOutside(float x, float y) => ZoneAt(x, y)?.Id == OutsideZone;
+
+    public TilePoint TileAt(float x, float y) =>
+        new((int)MathF.Floor(x / TileSize), (int)MathF.Floor(y / TileSize));
 
     public (float X, float Y) CenterOf(TilePoint tile) =>
         ((tile.X + 0.5f) * TileSize, (tile.Y + 0.5f) * TileSize);

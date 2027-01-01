@@ -174,7 +174,24 @@ public class ServerTests(ServerFixture server) : IClassFixture<ServerFixture>
         Assert.Equal((self.Id, self.X + 8), (move.Id, move.X));
 
         await veliClient.LeaveAsync();
-        Assert.Equal(veli.Profile.PlayerId, (await aliClient.NextAsync<LeftMessage>()).Id);
+        Assert.Equal(new LeftMessage(veli.Profile.PlayerId, Lost: false), await aliClient.NextAsync<LeftMessage>());
+    }
+
+    [Fact]
+    public async Task A_broken_connection_is_not_the_same_as_leaving()
+    {
+        using var ali = await server.JoinAsync(await server.RegisterAsync());
+        await ali.NextAsync<WelcomeMessage>();
+        var veli = await server.RegisterAsync();
+        using (var veliClient = await server.JoinAsync(veli))
+        {
+            await veliClient.NextAsync<WelcomeMessage>();
+            veliClient.Abort();
+        }
+        Assert.Equal(new LeftMessage(veli.Profile.PlayerId, Lost: true), await ali.NextAsync<LeftMessage>());
+
+        using var again = await server.JoinAsync(veli);
+        Assert.Null((await again.NextAsync<WelcomeMessage>()).WalkTo);
     }
 
     [Fact]
@@ -185,12 +202,15 @@ public class ServerTests(ServerFixture server) : IClassFixture<ServerFixture>
         await early.NextAsync<WelcomeMessage>();
         await early.SendAsync(new SendChatMessage(ChatScope.Nearby, "not this " + text));
         await early.SendAsync(new SendChatMessage(ChatScope.Office, text));
+        await early.SendAsync(new SendChatMessage(ChatScope.Office, "in a channel " + text, Channel: "tasarım"));
         await early.SendAsync(new SendEmoteMessage(EmoteKind.Wave));
         await early.NextAsync<EmoteMessage>(); // Handled after the chat was stored.
 
         using var late = await server.JoinAsync(await server.RegisterAsync());
         var history = (await late.NextAsync<WelcomeMessage>()).History;
-        Assert.Single(history, m => m.Text.Contains(text, StringComparison.Ordinal));
+        Assert.Equal(
+            [(text, null), ("in a channel " + text, "tasarım")],
+            history.Where(m => m.Text.Contains(text, StringComparison.Ordinal)).Select(m => (m.Text, m.Channel)));
     }
 
     [Fact]

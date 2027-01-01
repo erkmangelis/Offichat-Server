@@ -15,12 +15,13 @@ public sealed partial class OfficeWorld(
 
     private readonly Lock _lock = new();
     private readonly Dictionary<int, Occupant> _occupants = [];
-    private readonly Dictionary<int, (float X, float Y)> _lastPositions = [];
+    private readonly Dictionary<int, LastPlace> _lastPlaces = [];
     // Both by player id, so that signing in again doesn't undo them.
     private readonly HashSet<int> _muted = [];
     private readonly Dictionary<int, long> _removedAt = [];
     private readonly HashSet<LabFeature> _lab = [.. Enum.GetValues<LabFeature>().Except(options.SwitchedOff)];
     private readonly HashSet<string> _lockedRooms = [];
+    private readonly IReadOnlyList<string> _textChannels = options.TextChannelNames;
     private int _nextSpawn;
     private int _lastBubble;
     private bool _hearingMayHaveChanged;
@@ -44,6 +45,7 @@ public sealed partial class OfficeWorld(
     {
         lock (_lock)
         {
+            TilePoint? walkTo = null;
             if (_occupants.TryGetValue(profile.PlayerId, out var occupant))
             {
                 occupant.Link.Close(CloseCodes.SignedInElsewhere);
@@ -60,14 +62,14 @@ public sealed partial class OfficeWorld(
             }
             else
             {
-                var (x, y) = ChooseStart(profile.PlayerId);
+                (var x, var y, walkTo) = ChooseStart(profile.PlayerId);
                 occupant = new Occupant(profile, link, x, y, NewMoveBudget(), time.GetTimestamp())
                 {
                     IsAdmin = options.IsAdmin(profile.Username),
                     IsMuted = _muted.Contains(profile.PlayerId),
                 };
                 _occupants.Add(profile.PlayerId, occupant);
-                Broadcast(new JoinedMessage(occupant.State), except: profile.PlayerId);
+                Broadcast(new JoinedMessage(occupant.State, Back: map.HasDoor && walkTo is null), except: profile.PlayerId);
             }
 
             Send(occupant, new WelcomeMessage(
@@ -79,17 +81,22 @@ public sealed partial class OfficeWorld(
                 history,
                 voicePasses is not null,
                 [.. _lab],
-                [.. _lockedRooms]));
+                [.. _lockedRooms],
+                _textChannels,
+                walkTo));
         }
     }
 
-    /// <summary>Does nothing when the person has since connected again through another link.</summary>
-    public void Leave(int playerId, IClientLink link)
+    /// <summary>
+    /// Does nothing when the person has since connected again through another link. <paramref name="lost"/> tells
+    /// whether the connection broke, instead of being closed by the person.
+    /// </summary>
+    public void Leave(int playerId, IClientLink link, bool lost = false)
     {
         lock (_lock)
         {
             if (TryGet(playerId, link, out var occupant))
-                TakeOut(occupant);
+                TakeOut(occupant, lost);
         }
     }
 
@@ -177,8 +184,15 @@ public sealed partial class OfficeWorld(
             }
 
             Touch(sender);
+            var channel = chat.Scope == ChatScope.Office ? chat.Channel : null;
+            if (channel is not null && !_textChannels.Contains(channel))
+            {
+                Send(sender, new ErrorMessage(ErrorCodes.InvalidMessage));
+                return null;
+            }
             var message = new ChatMessage(
-                playerId, sender.Profile.DisplayName, chat.Scope, text, time.GetUtcNow().UtcDateTime);
+                playerId, sender.Profile.DisplayName, chat.Scope, text, time.GetUtcNow().UtcDateTime,
+                Channel: channel == _textChannels[0] ? null : channel);
 
             switch (chat.Scope)
             {
@@ -350,7 +364,7 @@ public sealed partial class OfficeWorld(
             if (action == ModerationAction.Remove)
             {
                 _removedAt[target] = time.GetTimestamp();
-                TakeOut(occupant);
+                TakeOut(occupant, lost: false);
                 occupant.Link.Close(CloseCodes.Removed);
                 return;
             }
@@ -412,7 +426,7 @@ public sealed partial class OfficeWorld(
         }
     }
 
-    private void TakeOut(Occupant occupant)
+    private void TakeOut(Occupant occupant, bool lost)
     {
         var playerId = occupant.Profile.PlayerId;
         EndCall(occupant);
@@ -420,9 +434,9 @@ public sealed partial class OfficeWorld(
         StopKnocking(occupant, allowed: false);
         LeaveRound(occupant);
         _occupants.Remove(playerId);
-        _lastPositions[playerId] = (occupant.X, occupant.Y);
+        _lastPlaces[playerId] = new LastPlace(occupant.X, occupant.Y, lost ? time.GetTimestamp() : null);
         _hearingMayHaveChanged = true;
-        Broadcast(new LeftMessage(playerId));
+        Broadcast(new LeftMessage(playerId, lost));
         UnlockEmptyRooms();
     }
 
@@ -444,13 +458,26 @@ public sealed partial class OfficeWorld(
             && o.Pose == Pose.Sit
             && OfficeMap.Distance(o.X, o.Y, move.X, move.Y) < map.TileSize / 2f);
 
-    /// <summary>People come back to where they last were; new people start at the entrance.</summary>
-    private (float X, float Y) ChooseStart(int playerId)
+    /// <summary>
+    /// People come in through the door and then walk to where they last were, or to the entrance. Someone whose
+    /// connection broke a moment ago goes on in place, and so does everyone on a map without a door.
+    /// </summary>
+    private (float X, float Y, TilePoint? WalkTo) ChooseStart(int playerId)
     {
-        if (_lastPositions.Remove(playerId, out var last)
-            && !(map.ZoneAt(last.X, last.Y) is { } zone && _lockedRooms.Contains(zone.Id)))
-            return last;
-        return map.CenterOf(map.Spawns[_nextSpawn++ % map.Spawns.Count]);
+        var isKnown = _lastPlaces.Remove(playerId, out var last)
+            && !(map.ZoneAt(last.X, last.Y) is { } zone && _lockedRooms.Contains(zone.Id));
+        var isBack = last.LostAt is { } lostAt && time.GetElapsedTime(lostAt) < options.BackInPlaceWithin;
+        if (isKnown && (isBack || !map.HasDoor))
+            return (last.X, last.Y, null);
+
+        var turn = _nextSpawn++;
+        var (x, y) = map.CenterOf(map.Spawns[turn % map.Spawns.Count]);
+        if (!map.HasDoor)
+            return (x, y, null);
+        var walkTo = isKnown && !map.IsOutside(last.X, last.Y)
+            ? map.TileAt(last.X, last.Y)
+            : map.Arrivals![turn % map.Arrivals.Count];
+        return (x, y, walkTo);
     }
 
     private TokenBucket NewMoveBudget(float factor = 1)
@@ -491,6 +518,9 @@ public sealed partial class OfficeWorld(
                 occupant.Link.Send(bytes);
         }
     }
+
+    /// <summary><see cref="LostAt"/> is set when the connection broke.</summary>
+    private readonly record struct LastPlace(float X, float Y, long? LostAt);
 
     private sealed class Occupant(
         Profile profile, IClientLink link, float x, float y, TokenBucket moveBudget, long now)

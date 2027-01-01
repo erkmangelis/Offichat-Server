@@ -3,7 +3,9 @@ namespace Offichat.Domain.Entities;
 /// <summary>A message sent to the whole office. Nearby chat and whispers are never stored.</summary>
 public class ChatLog
 {
+    /// <summary>The first text channel. The others have <see cref="ChannelPrefix"/> and their name.</summary>
     public const string GlobalType = "Global";
+    public const string ChannelPrefix = "#";
 
     public long Id { get; set; }
 

@@ -87,20 +87,22 @@ public sealed class ClientHandler(
         await using (var scope = scopes.CreateAsyncScope())
         {
             history = await scope.ServiceProvider.GetRequiredService<IChatHistory>()
-                .RecentAsync(options.ChatHistorySize, ct);
+                .RecentAsync(options.TextChannelNames, options.ChatHistorySize, ct);
         }
 
         world.Join(profile, connection, history);
         logger.LogInformation("Player {PlayerId} joined; {Online} online", profile.PlayerId, world.OnlineCount);
+        var saidGoodbye = false;
         try
         {
             var limits = new MessageLimits(time);
             while (await connection.ReceiveAsync(ct) is { } bytes && !connection.IsClosing)
                 await DispatchAsync(profile.PlayerId, connection, bytes, limits, ct);
+            saidGoodbye = !connection.IsClosing;
         }
         finally
         {
-            world.Leave(profile.PlayerId, connection);
+            world.Leave(profile.PlayerId, connection, lost: !saidGoodbye);
             logger.LogInformation("Player {PlayerId} left; {Online} online", profile.PlayerId, world.OnlineCount);
         }
     }

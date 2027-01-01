@@ -40,7 +40,9 @@ public sealed record HelloMessage(int Version, string Token) : ClientMessage;
 
 public sealed record MoveMessage(float X, float Y, Facing Facing, Pose Pose) : ClientMessage;
 
-public sealed record SendChatMessage(ChatScope Scope, string Text, int? To = null) : ClientMessage;
+/// <summary><see cref="Channel"/> is for office messages: a text channel, or null for the first one.</summary>
+public sealed record SendChatMessage(ChatScope Scope, string Text, int? To = null, string? Channel = null)
+    : ClientMessage;
 
 public sealed record SetPresenceMessage(Presence Presence) : ClientMessage;
 

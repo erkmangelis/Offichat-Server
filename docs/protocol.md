@@ -26,7 +26,7 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 | --- | --- | --- |
 | `hello` | `version`, `token` | İlk mesaj olmalı; 10 saniye içinde gelmezse bağlantı kapanır. |
 | `move` | `x`, `y`, `facing`, `pose` | Saniyede en fazla 10 kez, yalnızca değişince. |
-| `chat` | `scope`, `text`, `to?` | `scope`: `nearby`, `office`, `whisper`. `to` yalnızca fısıltıda. |
+| `chat` | `scope`, `text`, `to?`, `channel?` | `scope`: `nearby`, `office`, `whisper`. `to` yalnızca fısıltıda, `channel` yalnızca `office` ile: yazı kanalının adı. Yoksa ilk kanala gider. |
 | `presence` | `presence` | `available`, `busy`, `away`. |
 | `profile` | `displayName`, `jobTitle`, `statusMessage`, `appearance` | Kalıcı olarak saklanır. |
 | `emote` | `emote` | `wave`, `heart`, `laugh`, `thumbsUp`, `question`, `coffee`. |
@@ -58,12 +58,13 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 
 | `t` | Alanlar | Not |
 | --- | --- | --- |
-| `welcome` | `selfId`, `walkSpeed`, `nearbyRadius`, `map`, `players`, `history`, `voice`, `lab`, `lockedRooms` | `hello` yanıtı. Yeniden bağlanınca her şeyin yerine geçer. `voice`: bu sunucuda ses var mı. `lab` ve `lockedRooms`: aşağıdaki `lab` ve `rooms` gibi. |
-| `joined`, `player` | `player` | Biri geldi; birinin profili ya da durumu değişti. |
-| `left` | `id` | |
+| `welcome` | `selfId`, `walkSpeed`, `nearbyRadius`, `map`, `players`, `history`, `voice`, `lab`, `lockedRooms`, `textChannels`, `walkTo?` | `hello` yanıtı. Yeniden bağlanınca her şeyin yerine geçer. `voice`: bu sunucuda ses var mı. `lab` ve `lockedRooms`: aşağıdaki `lab` ve `rooms` gibi. `textChannels`: yazı kanallarının adları. `walkTo: {x, y}`: kapıdan giren kişinin istemcisi onu bu kareye yürütür. |
+| `joined` | `player`, `back` | Biri geldi. `back`: az önce bağlantısı kopmuştu, kaldığı yerden devam ediyor. |
+| `player` | `player` | Birinin profili ya da durumu değişti. |
+| `left` | `id`, `lost` | Biri gitti. `lost`: kendisi çıkmadı, bağlantısı koptu. |
 | `moves` | `moves: [{id, x, y, facing, pose}]` | Saniyede en fazla 10 kez, hareket edenlerin hepsi birlikte. |
 | `correct` | `x`, `y` | Hareket reddedildi; istemci bu konuma dönmeli. |
-| `chat` | `from`, `name`, `scope`, `text`, `at`, `to?` | Gönderen de kendi mesajını buradan alır. |
+| `chat` | `from`, `name`, `scope`, `text`, `at`, `to?`, `channel?` | Gönderen de kendi mesajını buradan alır. `channel` yoksa mesaj ilk kanaldadır. |
 | `emote` | `id`, `emote` | |
 | `voicePass` | `url`, `token`, `key` | Ses sunucusuna (LiveKit) giriş izni. `key`: istemcilerin sesi ve görüntüyü şifrelediği anahtar. |
 | `hearing` | `people: [{id, volume, pan}]`, `heardBy: [id]` | `people`: sesli sohbette duyabildiğin herkes; `heardBy`: seni duyabilenler. İstemci sesini yalnızca onlara verir. `volume` 0 ile 1 arasıdır; `pan` -1 (solunda) ile 1 (sağında) arasıdır. Önceki listelerin yerine geçer. |
@@ -101,6 +102,18 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 - **Ses** aynı kurala uyar ve uzaklaştıkça kısılır. Yalnızca sesli sohbete katılanlar duyar ve duyulur. Ayrıntılar: [voice.md](voice.md).
 - **`office`**: çevrimiçi herkes. Yalnızca bu mesajlar veritabanına yazılır.
 - **`whisper`**: yalnızca alıcı ve gönderen.
+
+## Kapı
+
+Haritada `arrivals` varsa herkes dışarıda, `spawns` noktalarından birinde belirir. İstemcisi onu `walkTo` karesine
+yürütür: en son bulunduğu yere ya da girişe. Bu yürüyüş diğer hareketlerden farksızdır, yani herkes görür.
+Bağlantısı kopan kişi bir dakika içinde dönerse kaldığı yerden devam eder (`Office:BackInPlaceWithin`).
+Biri gidince sunucu onu hemen unutur; kapıdan yürüyüp çıkmasını istemciler kendileri çizer.
+
+## Yazı kanalları
+
+`office` mesajları bir yazı kanalına gider. Kanallar `.env` dosyasında belirlenir:
+`TEXT_CHANNELS=genel, tasarım, kahve-molası`. Her ad en fazla 19 karakterdir. Kanallardan önce yazılanlar ilk kanaldadır.
 
 ## Taş kağıt makas
 
