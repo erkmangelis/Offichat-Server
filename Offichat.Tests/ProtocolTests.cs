@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using Offichat.Application.Accounts;
 using Offichat.Application.Protocol;
 
@@ -44,6 +45,17 @@ public class ProtocolTests
     [InlineData("ğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğ", false)]
     public void Passwords_are_measured_in_bytes_because_bcrypt_cuts_them_off(string password, bool valid) =>
         Assert.Equal(valid, AccountRules.IsValidPassword(password));
+
+    [Fact]
+    public void A_look_from_before_there_were_outfits_still_counts()
+    {
+        var look = JsonSerializer.Deserialize<Appearance>(
+            """{"skin":1,"hairStyle":2,"hair":3,"shirt":4,"pants":5}""", ProtocolJson.Options)!;
+        Assert.Equal(new Appearance(1, 2, 3, 4, 5, Outfit: 0, Accessory: 0), look);
+        Assert.True(look.IsValid);
+        Assert.False((look with { Outfit = Appearance.OutfitCount }).IsValid);
+        Assert.False((look with { Accessory = -1 }).IsValid);
+    }
 
     [Fact]
     public void Every_default_look_is_valid() =>

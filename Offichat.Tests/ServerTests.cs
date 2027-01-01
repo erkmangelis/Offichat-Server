@@ -217,7 +217,7 @@ public class ServerTests(ServerFixture server) : IClassFixture<ServerFixture>
     public async Task A_profile_change_is_seen_and_kept()
     {
         var account = await server.RegisterAsync();
-        var look = new Appearance(1, 2, 3, 4, 5);
+        var look = new Appearance(1, 8, 3, 4, 5, Outfit: 4, Accessory: 3);
         using (var client = await server.JoinAsync(account))
         {
             await client.SendAsync(new UpdateProfileMessage("Yeni İsim", "Tasarımcı", "Kahve molası", look));
