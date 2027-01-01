@@ -56,7 +56,8 @@ public sealed record PlayerState(
     string Channel,
     bool Hand,
     int? Bubble = null,
-    bool Sharing = false);
+    bool Sharing = false,
+    int? Watching = null);
 
 public sealed record MoveState(int Id, float X, float Y, Facing Facing, Pose Pose);
 
