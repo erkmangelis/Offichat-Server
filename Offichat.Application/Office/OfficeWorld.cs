@@ -344,6 +344,23 @@ public sealed partial class OfficeWorld(
         }
     }
 
+    /// <summary>Everyone sees who watches whose screen. Null is for nobody's.</summary>
+    public void WatchScreen(int playerId, IClientLink link, int? sharer)
+    {
+        lock (_lock)
+        {
+            if (!TryGet(playerId, link, out var occupant)
+                || occupant.Watching == sharer
+                || occupant.Voice == VoiceState.Off
+                || sharer == playerId
+                || (sharer is { } id && !(_occupants.TryGetValue(id, out var other) && other.IsSharing)))
+                return;
+            Touch(occupant);
+            occupant.Watching = sharer;
+            Broadcast(new PlayerUpdatedMessage(occupant.State));
+        }
+    }
+
     public void AllowRecording(int playerId, IClientLink link, int recorder, bool allow)
     {
         lock (_lock)
@@ -578,6 +595,8 @@ public sealed partial class OfficeWorld(
         public bool IsRecording { get; set; }
         /// <summary>Their screen.</summary>
         public bool IsSharing { get; set; }
+        /// <summary>Whose screen they watch.</summary>
+        public int? Watching { get; set; }
         /// <summary>By an admin.</summary>
         public bool IsMuted { get; set; }
         public bool Moved { get; set; }
@@ -591,6 +610,7 @@ public sealed partial class OfficeWorld(
             IsAnnouncing = false;
             IsRecording = false;
             IsSharing = false;
+            Watching = null;
             // Nobody should be heard further than they think after coming back.
             Reach = VoiceReach.Nearby;
             Channel = "";
@@ -600,6 +620,6 @@ public sealed partial class OfficeWorld(
         public PlayerState State => new(
             Profile.PlayerId, Profile.DisplayName, Profile.JobTitle, Profile.StatusMessage,
             Profile.Appearance, Presence, X, Y, Facing, Pose, Voice,
-            Group is not null, IsAnnouncing, IsRecording, IsMuted, IsAdmin, IsIt, Reach, Channel, HasHandUp, Bubble, IsSharing);
+            Group is not null, IsAnnouncing, IsRecording, IsMuted, IsAdmin, IsIt, Reach, Channel, HasHandUp, Bubble, IsSharing, Watching);
     }
 }

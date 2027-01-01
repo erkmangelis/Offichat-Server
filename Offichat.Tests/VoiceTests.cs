@@ -339,6 +339,26 @@ public class VoiceTests(ServerFixture server) : IClassFixture<ServerFixture>
     }
 
     [Fact]
+    public void Everyone_sees_who_watches_a_screen()
+    {
+        var world = NewWorld(new FakePasses());
+        var ali = Join(world, 1, VoiceState.Live);
+        var veli = Join(world, 2, VoiceState.Muted);
+
+        world.WatchScreen(2, veli, 1); // There is no screen yet.
+        Assert.DoesNotContain(ali.All<PlayerUpdatedMessage>(), m => m.Player.Watching is not null);
+        world.ShareScreen(1, ali, true);
+        world.WatchScreen(2, veli, 1);
+        Assert.Equal(1, ali.All<PlayerUpdatedMessage>().Last().Player.Watching);
+        world.WatchScreen(2, veli, null);
+        Assert.Null(ali.All<PlayerUpdatedMessage>().Last().Player.Watching);
+
+        world.WatchScreen(2, veli, 1);
+        world.SetVoice(2, veli, VoiceState.Off);
+        Assert.Null(ali.All<PlayerUpdatedMessage>().Last().Player.Watching);
+    }
+
+    [Fact]
     public void An_admin_can_mute_someone_even_after_they_come_back()
     {
         var world = NewWorld(new FakePasses());
