@@ -46,6 +46,7 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 | `moderate` | `id`, `action` | Yalnızca yöneticiler: `mute`, `unmute`, `remove`. |
 | `caption` | `text`, `final` | Söylediğinin yazıya dökülmüş hâli. `final` olana kadar her yenisi öncekinin yerine geçer. |
 | `record` | `on` | Kayda başladın ya da bitirdin; herkes görür. |
+| `shareScreen` | `on` | Ekranını paylaşmaya başladın ya da bitirdin; herkes görür (`sharing`). İzlemek için yine de seni duyabilmek gerekir. |
 | `allowRecording` | `id`, `allow` | `id` kaydında sesin olsun mu? İzin verene kadar olmaz. |
 | `openTable`, `closeTable` | `table` | Yakındaki oyun masasını izler ya da bırakır. `table`: haritadaki nesnenin sırası. |
 | `play` | `action`, `cell?`, `text?`, `points?`, `color?`, `size?`, `position?` | Açık masada: `sit`, `standUp`, `start`, `place` (`cell`), `draw` (`points`, `color`, `size`), `clear`, `guess` (`text`), `bat` (`position`). |

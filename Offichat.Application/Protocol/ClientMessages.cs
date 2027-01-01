@@ -20,6 +20,7 @@ namespace Offichat.Application.Protocol;
 [JsonDerivedType(typeof(SendCaptionMessage), "caption")]
 [JsonDerivedType(typeof(RecordMessage), "record")]
 [JsonDerivedType(typeof(AllowRecordingMessage), "allowRecording")]
+[JsonDerivedType(typeof(ShareScreenMessage), "shareScreen")]
 [JsonDerivedType(typeof(SetReachMessage), "reach")]
 [JsonDerivedType(typeof(SetChannelMessage), "channel")]
 [JsonDerivedType(typeof(SetBubbleMessage), "bubble")]
@@ -81,6 +82,9 @@ public sealed record RecordMessage(bool On) : ClientMessage;
 
 /// <summary>Whether that recorder may keep the sender's voice. Nobody is recorded before they allow it.</summary>
 public sealed record AllowRecordingMessage(int Id, bool Allow) : ClientMessage;
+
+/// <summary>The sender starts or stops sharing their screen. Everyone sees that, but only who hears them can watch.</summary>
+public sealed record ShareScreenMessage(bool On) : ClientMessage;
 
 public sealed record SetReachMessage(VoiceReach Reach) : ClientMessage;
 

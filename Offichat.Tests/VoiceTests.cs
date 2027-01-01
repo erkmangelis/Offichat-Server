@@ -323,6 +323,22 @@ public class VoiceTests(ServerFixture server) : IClassFixture<ServerFixture>
     }
 
     [Fact]
+    public void Everyone_sees_who_shares_their_screen_until_they_leave_voice()
+    {
+        var world = NewWorld(new FakePasses());
+        var ali = Join(world, 1, VoiceState.Live);
+        var veli = Join(world, 2, VoiceState.Off);
+
+        world.ShareScreen(2, veli, true); // Not in voice, so there is nothing to share.
+        Assert.DoesNotContain(ali.All<PlayerUpdatedMessage>(), m => m.Player.Sharing);
+        world.ShareScreen(1, ali, true);
+        Assert.True(veli.All<PlayerUpdatedMessage>().Last().Player.Sharing);
+
+        world.SetVoice(1, ali, VoiceState.Off);
+        Assert.False(veli.All<PlayerUpdatedMessage>().Last().Player.Sharing);
+    }
+
+    [Fact]
     public void An_admin_can_mute_someone_even_after_they_come_back()
     {
         var world = NewWorld(new FakePasses());
