@@ -135,7 +135,7 @@ public sealed class ClientHandler(
 
             case SendChatMessage or SendEmoteMessage or SetPresenceMessage or SetVoiceMessage
                 or UpdateProfileMessage or StartCallMessage or AnnounceMessage or ModerateMessage
-                or RecordMessage or AllowRecordingMessage or ShowHandMessage
+                or RecordMessage or AllowRecordingMessage or ShareScreenMessage or ShowHandMessage
                 or SetReachMessage or SetChannelMessage or SetBubbleMessage or LockRoomMessage
                 or SendKnockMessage or LetInMessage or RaiseHandMessage or SetLabMessage
                 when !limits.Social.TryTake():
@@ -173,6 +173,10 @@ public sealed class ClientHandler(
 
             case AllowRecordingMessage allow:
                 world.AllowRecording(playerId, connection, allow.Id, allow.Allow);
+                break;
+
+            case ShareScreenMessage share:
+                world.ShareScreen(playerId, connection, share.On);
                 break;
 
             case SetReachMessage reach:

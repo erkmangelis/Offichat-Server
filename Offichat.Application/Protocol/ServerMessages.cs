@@ -55,7 +55,8 @@ public sealed record PlayerState(
     VoiceReach Reach,
     string Channel,
     bool Hand,
-    int? Bubble = null);
+    int? Bubble = null,
+    bool Sharing = false);
 
 public sealed record MoveState(int Id, float X, float Y, Facing Facing, Pose Pose);
 

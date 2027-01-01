@@ -330,6 +330,20 @@ public sealed partial class OfficeWorld(
         }
     }
 
+    public void ShareScreen(int playerId, IClientLink link, bool on)
+    {
+        lock (_lock)
+        {
+            if (!TryGet(playerId, link, out var occupant)
+                || occupant.IsSharing == on
+                || occupant.Voice == VoiceState.Off)
+                return;
+            Touch(occupant);
+            occupant.IsSharing = on;
+            Broadcast(new PlayerUpdatedMessage(occupant.State));
+        }
+    }
+
     public void AllowRecording(int playerId, IClientLink link, int recorder, bool allow)
     {
         lock (_lock)
@@ -562,6 +576,8 @@ public sealed partial class OfficeWorld(
         public bool IsAdmin { get; init; }
         public bool IsAnnouncing { get; set; }
         public bool IsRecording { get; set; }
+        /// <summary>Their screen.</summary>
+        public bool IsSharing { get; set; }
         /// <summary>By an admin.</summary>
         public bool IsMuted { get; set; }
         public bool Moved { get; set; }
@@ -574,6 +590,7 @@ public sealed partial class OfficeWorld(
             LastHearing = null;
             IsAnnouncing = false;
             IsRecording = false;
+            IsSharing = false;
             // Nobody should be heard further than they think after coming back.
             Reach = VoiceReach.Nearby;
             Channel = "";
@@ -583,6 +600,6 @@ public sealed partial class OfficeWorld(
         public PlayerState State => new(
             Profile.PlayerId, Profile.DisplayName, Profile.JobTitle, Profile.StatusMessage,
             Profile.Appearance, Presence, X, Y, Facing, Pose, Voice,
-            Group is not null, IsAnnouncing, IsRecording, IsMuted, IsAdmin, IsIt, Reach, Channel, HasHandUp, Bubble);
+            Group is not null, IsAnnouncing, IsRecording, IsMuted, IsAdmin, IsIt, Reach, Channel, HasHandUp, Bubble, IsSharing);
     }
 }
