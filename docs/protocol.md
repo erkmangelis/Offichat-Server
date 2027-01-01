@@ -28,7 +28,7 @@ Her mesaj bir JSON nesnesidir ve türü `t` alanındadır. Konumlar piksel cinsi
 | `move` | `x`, `y`, `facing`, `pose` | Saniyede en fazla 10 kez, yalnızca değişince. |
 | `chat` | `scope`, `text`, `to?`, `channel?` | `scope`: `nearby`, `office`, `whisper`. `to` yalnızca fısıltıda, `channel` yalnızca `office` ile: yazı kanalının adı. Yoksa ilk kanala gider. |
 | `presence` | `presence` | `available`, `busy`, `away`. |
-| `profile` | `displayName`, `jobTitle`, `statusMessage`, `appearance` | Kalıcı olarak saklanır. |
+| `profile` | `displayName`, `jobTitle`, `statusMessage`, `appearance` | Kalıcı olarak saklanır. `appearance`: `skin`, `hairStyle`, `hair`, `shirt`, `pants`, `outfit?`, `accessory?`; her biri istemcideki bir listenin sırasıdır (`model/look.gd`), son ikisi yoksa 0. |
 | `emote` | `emote` | `wave`, `heart`, `laugh`, `thumbsUp`, `question`, `coffee`. |
 | `voice` | `state` | `off`, `muted`, `live`, `deafened`. `off` durumundan çıkana `voicePass` gönderilir. |
 | `call` | `to` | Birini arar; nerede olduğu fark etmez. Aramadayken bir kişiyi daha aramaya katar. |
